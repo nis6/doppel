@@ -1,14 +1,14 @@
 import "server-only";
-import { assessStyle, planBrief } from "../llm/scouting.ts";
-import { retrieve, retrieveText } from "../oriane/client.ts";
+import { planBrief } from "../llm/scouting.ts";
+import { retrieve } from "../oriane/client.ts";
 import { findFixture, findSavedReplay } from "../oriane/fixtures.ts";
 import type { OrianeSearchResponse, SearchPlan } from "../oriane/types.ts";
 import { createCache, inputHash } from "./cache.ts";
-import { analyzeBrief, broadenEmptySearch } from "./brief-match.ts";
+import { analyzeBrief } from "./brief-match.ts";
 import { combineBrief } from "./brief-context.ts";
-import { anchorPlan, briefSubject, cleanBriefLead } from "./plan.ts";
-import { incorporateStyle, rankAccounts, shortlistStyleEvidence } from "./rank.ts";
-import type { RankedSearch, StyleFit } from "./types.ts";
+import { anchorPlan, briefSubject, cleanBriefLead, withNicheQueries } from "./plan.ts";
+import { incorporateStyle, rankAccounts } from "./rank.ts";
+import type { RankedSearch } from "./types.ts";
 import { videosInRegions } from "./regions.ts";
 
 export interface SearchInput {
@@ -26,7 +26,6 @@ export class SearchUnavailable extends Error {
 }
 
 const cachedRetrieval = createCache<{ plan: SearchPlan; search: OrianeSearchResponse }>(15 * 60_000);
-const cachedStyle = createCache<StyleFit[] | null>(15 * 60_000);
 
 function rankedResult(
   source: RankedSearch["source"],
@@ -102,11 +101,12 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
       const proposed = await planBrief(combineBrief(cleanBriefLead(storyline), visualNotes, answers),
         Boolean(productImageUrl), baseline.spokenKeywords);
       let plan = proposed && !brief.isMashup ? anchorPlan(proposed, baseline, briefSubject(subjectBrief)) : baseline;
-      if ((!proposed || brief.isMashup) && richBrief !== storyline) {
+      plan = withNicheQueries(plan, brief.concepts[0]);
+      if (richBrief !== storyline) {
         plan = { ...plan, visualDescription: [plan.visualDescription, visualNotes?.join(", "), answers?.join(", ")]
           .filter(Boolean).join(". ").slice(0, 300) };
       }
-      return broadenEmptySearch(brief, plan, await retrieve(plan, productImageUrl), retrieveText);
+      return { plan, search: await retrieve(plan, productImageUrl) };
     });
     result = rankedResult("live", null, plan, search, subjectBrief, brief, regions);
   } catch {
@@ -115,11 +115,5 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
     throw new SearchUnavailable(502, "Oriane search is temporarily unavailable.");
   }
 
-  if (!process.env.GROQ_API_KEY || !result.creators.length) return result;
-  const evidence = shortlistStyleEvidence(result.creators);
-  const styleKey = inputHash([richBrief, evidence]);
-  const fits = await cachedStyle(styleKey, () => assessStyle(richBrief, evidence), (response) => response !== null);
-  return fits
-    ? { ...result, creators: incorporateStyle(result.creators, fits), scoring: "hybrid" }
-    : result;
+  return result;
 }

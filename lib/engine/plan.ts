@@ -9,6 +9,48 @@ const stopWords = new Set([
 
 const foodTerms = /\b(?:bake|baking|beverage|bread|cake|candy|chocolate|coffee|cookie|dessert|dill|drink|flavor|food|fruit|ice cream|kataifi|kombucha|matcha|noodle|pickle|pistachio|recipe|sauce|snack|soda|tea|yogurt)s?\b/i;
 const angles = ["recipe", "taste test", "review"];
+const lifestyle = {
+  label: "Lifestyle",
+  queries: ["lifestyle vlog", "day in my life", "daily routine"],
+  evidence: ["lifestyle", "lifestyle creator", "lifestyle vlog", "day in my life", "daily routine", "weekly vlog"],
+};
+
+export function creatorNiche(subject: string) {
+  if (/\b(?:soap|hand[\s-]+wash|skin[\s-]*care|candle|body wash|shampoo|lip gloss|makeup|beauty|fragrance)s?\b/i.test(subject)) return {
+    label: "Lifestyle and self-care",
+    queries: ["self care routine", "get ready with me", "everything shower"],
+    evidence: [...lifestyle.evidence, "self care", "self care routine", "clean beauty", "home routine",
+      "skincare", "skincare routine", "get ready with me", "grwm", "everything shower", "body care routine", "night routine"],
+  };
+  if (foodTerms.test(subject)) return {
+    label: "Food and drink",
+    queries: ["easy recipe", "food review", "mukbang"],
+    evidence: ["recipe", "easy recipe", "food review", "mukbang", "foodie", "food creator", "taste test", "home cooking"],
+  };
+  if (/\b(?:dog|puppy|pet|cat)s?\b/i.test(subject)) return {
+    label: "Pets",
+    queries: ["dog care", "pet routine", "pet product review"],
+    evidence: ["dog care", "pet routine", "pet product review", "pet care", "dog training", "cat care"],
+  };
+  if (/\b(?:fitness|gym|workout|running|yoga)\b/i.test(subject)) return {
+    label: "Fitness",
+    queries: ["workout routine", "fitness vlog", "training session"],
+    evidence: ["workout routine", "fitness vlog", "training session", "running routine", "gym routine", "yoga practice"],
+  };
+  return lifestyle;
+}
+
+export function withNicheQueries(plan: SearchPlan, subject: string) {
+  const niche = creatorNiche(subject);
+  const keywords = [...new Set([...plan.spokenKeywords.slice(0, 5), ...niche.queries])].slice(0, 8);
+  const broad = withKeywords({
+    ...plan,
+    category: niche.label,
+    visualDescription: `Independent ${niche.label.toLowerCase()} creators filming routines or talking on camera, including content related to ${subject}.`.slice(0, 300),
+  }, keywords);
+  return { ...broad, hashtags: [...new Set([...niche.queries.map((query) => query.replaceAll(" ", "")),
+    ...(niche.evidence.includes("grwm") ? ["grwm"] : []), ...broad.hashtags, ...plan.hashtags])].slice(0, 8) };
+}
 
 export function topicWords(text: string) {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.map((word) =>

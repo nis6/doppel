@@ -17,7 +17,6 @@ async function post<T>(path: string, body: unknown, signal: AbortSignal): Promis
   if (!response.ok) throw new OrianeHttpError(response.status);
   return response.json() as Promise<T>;
 }
-
 export async function retrieve(plan: SearchPlan, productImageUrl?: string) {
   let assetId: string | undefined;
   return retryOriane(async (signal) => {
@@ -33,9 +32,4 @@ export async function retrieve(plan: SearchPlan, productImageUrl?: string) {
     const query = buildSearch(plan, assetId);
     return post<OrianeSearchResponse>(query.path, query.body, signal);
   });
-}
-
-export async function retrieveText(plan: SearchPlan) {
-  const query = buildSearch(plan);
-  return post<OrianeSearchResponse>(query.path, query.body, AbortSignal.timeout(17_000));
 }

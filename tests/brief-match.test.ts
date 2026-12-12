@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import fixture from "../fixtures/dubai-chocolate.json" with { type: "json" };
-import { analyzeBrief, broadenEmptySearch } from "../lib/engine/brief-match.ts";
+import { analyzeBrief } from "../lib/engine/brief-match.ts";
+import { withNicheQueries } from "../lib/engine/plan.ts";
 import { rankAccounts } from "../lib/engine/rank.ts";
 import type { SearchFixture } from "../lib/oriane/types.ts";
+import { buildSearch } from "../lib/oriane/query.ts";
 
 const { search } = fixture as SearchFixture;
 const sample = search.data.results[0];
@@ -37,7 +39,7 @@ test("cleans a hand-soap brief and keeps category evidence without passing off u
   const brief = analyzeBrief(storyline);
   assert.deepEqual(brief.concepts, ["organic hand soap"]);
   assert.deepEqual(brief.plan.spokenKeywords.slice(0, 2), ["organic hand soap", "hand soap"]);
-  assert.ok(brief.broaderPlan?.spokenKeywords.includes("handmade soap"));
+  assert.ok(brief.plan.spokenKeywords.includes("handmade soap"));
   assert.ok(brief.suggestions.every((angle) => !angle.includes("imy")));
   const result = rankAccounts([
     video("unrelated", "I reviewed a soap opera"),
@@ -45,25 +47,36 @@ test("cleans a hand-soap brief and keeps category evidence without passing off u
     { ...video("screen", "Restocking the sink"), media: [{ ...sample.media[0], transcript: null, onScreenText: ["Organic hand soap"] }] },
   ], search.metadata.timestamp, storyline, brief);
   assert.deepEqual(result.map(({ handle, matchType, matchedConcepts }) => [handle, matchType, matchedConcepts]),
-    [["screen", "full", ["organic hand soap"]], ["category", "partial", ["handmade soap"]]]);
+    [["screen", "full", ["organic hand soap"]], ["category", "full", ["handmade soap"]]]);
 });
 
-test("only retries once with category text when initial results lack relevant proof", async () => {
+test("one provider search includes product and adjacent niche queries", () => {
   const storyline = "My organic hand soap brand";
   const brief = analyzeBrief(storyline);
-  const plan = brief.plan;
-  const initial = { ...search, data: { ...search.data, results: [video("noise", "I reviewed a soap opera")] } };
-  const broad = { ...search, data: { ...search.data, results: [video("category", "I tried handmade soap")] } };
-  let attempts = 0;
-  const retrieveText = async (query: typeof plan) => {
-    attempts++;
-    assert.deepEqual(query.followerRange, plan.followerRange);
-    assert.ok(query.spokenKeywords.includes("organic soap review"));
-    return broad;
-  };
-  const result = await broadenEmptySearch(brief, plan, initial, retrieveText);
-  assert.deepEqual(rankAccounts(result.search.data.results, search.metadata.timestamp, storyline, brief)
-    .map(({ handle, matchType }) => [handle, matchType]), [["category", "partial"]]);
-  assert.equal((await broadenEmptySearch(brief, plan, broad, retrieveText)).search, broad);
-  assert.equal(attempts, 1);
+  const plan = withNicheQueries(brief.plan, brief.concepts[0]);
+  assert.deepEqual(plan.spokenKeywords.slice(0, 5), brief.plan.spokenKeywords);
+  assert.deepEqual(plan.spokenKeywords.slice(5), ["self care routine", "get ready with me", "everything shower"]);
+  assert.deepEqual(plan.followerRange, brief.plan.followerRange);
+  const { body } = buildSearch(plan, "asset");
+  assert.equal(body.queries.length, 1);
+  assert.equal(body.queries[0].operator, "or");
+  assert.equal(body.queries[0].queries.length, 3);
+});
+
+test("a lifestyle creator can outrank a product mention on reach without admitting unrelated clips", () => {
+  const storyline = "My organic hand soap brand";
+  const ranked = rankAccounts([
+    { ...video("small", "Testing organic hand soap"), viewsCount: 300, profileFollowersCount: 1000 },
+    { ...video("lifestyle", "Weekend vlog"), hashtags: ["#GRWM"], viewsCount: 1_000_000, profileFollowersCount: 500_000 },
+    { ...video("official", "Organic hand soap"), profileBio: "Official account", viewsCount: 1_000_000, profileFollowersCount: 500_000 },
+    video("unrelated", "Football highlights"),
+  ], search.metadata.timestamp, storyline, analyzeBrief(storyline));
+  assert.deepEqual(ranked.map(({ handle, matchType }) => [handle, matchType]),
+    [["lifestyle", "full"], ["small", "full"], ["official", "full"]]);
+  assert.equal(ranked[0].appliedWeights.performance, 50);
+  assert.equal(ranked[0].scoreBreakdown.productMention, 0);
+  assert.match(ranked[0].categoryMatch!.reason, /grwm.*No direct product mention/);
+  assert.equal(ranked[1].scoreBreakdown.productMention, 100);
+  assert.match(ranked[1].categoryMatch!.reason, /mentions organic hand soap/);
+  assert.match(ranked[2].categoryMatch!.reason, /ranked lower/);
 });

@@ -5,13 +5,14 @@ export type ScoreComponent = keyof typeof scoringConfig.weights;
 
 export interface ScoreBreakdown {
   styleFit: number | null;
+  productMention?: number;
   retrievalRelevance: number;
   performance: number;
   consistency: number;
   recency: number;
 }
 
-export type ScoreWeights = Record<ScoreComponent, number>;
+export type ScoreWeights = Record<ScoreComponent, number> & { productMention?: number };
 
 export interface ProofVideo {
   id: string;
@@ -32,6 +33,7 @@ export interface ProofVideo {
 export interface RankedAccount {
   matchType: "full" | "partial";
   matchedConcepts: string[];
+  categoryMatch?: { productMention: boolean; reason: string };
   id: string;
   handle: string;
   displayName: string | null;

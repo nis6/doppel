@@ -16,6 +16,13 @@ const criteria = [
   ["consistency", "Consistency", "How many posts matched the brief, up to five."],
   ["recency", "Recency", "How recently the creator published their newest matching post."],
 ] as const satisfies readonly (readonly [keyof ScoreBreakdown, string, string])[];
+const categoryCriteria = [
+  ["performance", "Reach", "Median views on the matching clips and the account’s follower count, log-scaled so outsized accounts don’t dominate."],
+  ["retrievalRelevance", "Category fit", "Evidence of the product or relevant creator niches in the matching clips."],
+  ["productMention", "Product mention", "A bonus for direct product evidence. A creator can be a full twin without it."],
+  criteria[3],
+  criteria[4],
+] as const satisfies readonly (readonly [keyof ScoreBreakdown, string, string])[];
 
 function ScoreBar({ label, value, weight, explanation, expanded }: {
   label: string;
@@ -78,6 +85,7 @@ export function ProofVideoTile({ video, handle, index, compactTile }: { video: P
 }
 
 function matchRationale(creator: RankedAccount) {
+  if (creator.categoryMatch) return creator.categoryMatch.reason;
   if (creator.matchType === "partial") return `The clips match part of your brief: ${new Intl.ListFormat("en").format(creator.matchedConcepts)}.`;
   if (creator.styleReason) return creator.styleReason;
   const signals = new Set(creator.proofVideos.flatMap((video) => video.matchedQueries));
@@ -95,6 +103,8 @@ export function CreatorCard({ creator, rank, detailAction, expanded = false }: {
 }) {
   const nameId = useId();
   const clips = expanded ? creator.proofVideos : creator.proofVideos.slice(0, 3);
+  const categoryScoring = creator.scoreBreakdown.productMention !== undefined;
+  const scoreCriteria = categoryScoring ? categoryCriteria : criteria;
   return (
     <article className="creator-card" aria-labelledby={nameId}>
       <header className="creator-head">
@@ -122,13 +132,16 @@ export function CreatorCard({ creator, rank, detailAction, expanded = false }: {
           </div>
           <div className="score-breakdown">
             <div className="score-row score-heading"><h4>Score breakdown</h4>{expanded && <><span></span><span>Score</span><span>Weight</span></>}</div>
-            {criteria.map(([key, label, explanation]) =>
-              <ScoreBar key={key} label={label} value={creator.scoreBreakdown[key]} weight={creator.appliedWeights[key]} explanation={explanation} expanded={expanded} />)}
-            {creator.scoreMode === "code-only" && <p className="score-note"><strong>Code-only score</strong> · Style wasn’t scored. The other signals make up the full score.</p>}
+            {scoreCriteria.map(([key, label, explanation]) =>
+              <ScoreBar key={key} label={label} value={creator.scoreBreakdown[key] ?? null} weight={creator.appliedWeights[key] ?? 0} explanation={explanation} expanded={expanded} />)}
+            {creator.scoreMode === "code-only" && <p className="score-note"><strong>Code-only score</strong> · {categoryScoring
+              ? "Reach carries the most weight. Product mentions are a bonus."
+              : "Style wasn’t scored. The other signals make up the full score."}</p>}
             <details className="score-help" open={expanded || undefined}>
               <summary>What do these scores mean?</summary>
-              <p>Each score is out of 100. Weight shows how much it counts toward the final fit score.</p>
-              <dl>{criteria.map(([key, label, explanation]) => <div key={key}><dt>{label}{!expanded && ` (${scoreNumber.format(creator.appliedWeights[key])}% weight)`}</dt><dd>{explanation}</dd></div>)}</dl>
+              <p>Each score is out of 100. Weight shows how much it counts toward the final fit score.{categoryScoring
+                && " Suspected official brand accounts are ranked lower."}</p>
+              <dl>{scoreCriteria.map(([key, label, explanation]) => <div key={key}><dt>{label}{!expanded && ` (${scoreNumber.format(creator.appliedWeights[key] ?? 0)}% weight)`}</dt><dd>{explanation}</dd></div>)}</dl>
             </details>
           </div>
         </div>

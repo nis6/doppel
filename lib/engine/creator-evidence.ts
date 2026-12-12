@@ -6,6 +6,10 @@ const paid = /#(?:ad|sponsored|paidpartnership)\b|\b(?:paid partnership|sponsore
 const promotion = /\b(?:shop now|order now|pre[ -]?order|use (?:my |our )?code|link in bio|available (?:now|in stores|nationwide)|now available|we(?:'ve| have) launched|our new|introducing our)\b/iu;
 const creatorFormat = /\b(?:how to make|recipe|ingredients|taste[ -]?test|food review|first bite|i (?:made|tried|ate|went|love|turned)|let['’]s (?:make|try|taste)|trying|mukbang|foodie|foodtiktok|food blogger|food releases & reviews)\b/iu;
 
+export function isOfficialAccount(clip: OrianeContent) {
+  return official.test([clip.profileHandle, clip.profileDisplayName, clip.profileBio].filter(Boolean).join(" "));
+}
+
 export function briefEvidence(storyline: string) {
   const plan = fallbackPlan(storyline);
   const subject = topicWords(briefSubject(storyline)).filter((word) => word.length > 2);
@@ -23,7 +27,7 @@ export function briefEvidence(storyline: string) {
     const markedTopic = matches(capWords)
       || clip.hashtags.some((tag) => tags.some((topic) => topic && tag.toLowerCase().includes(topic)));
     const creator = creatorFormat.test([caption, transcript, profile].join(" "));
-    const brand = official.test(profile);
+    const brand = isOfficialAccount(clip);
     const promo = promotion.test(caption);
     const sponsored = paid.test(caption);
     let factor = 1;

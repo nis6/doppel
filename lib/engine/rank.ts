@@ -1,6 +1,6 @@
 import type { OrianeContent } from "../oriane/types.ts";
 import { scoringConfig } from "./config.ts";
-import { briefEvidence } from "./creator-evidence.ts";
+import { briefEvidence, isOfficialAccount } from "./creator-evidence.ts";
 import { matchBrief, type analyzeBrief } from "./brief-match.ts";
 import type {
   ProofVideo, RankedAccount, ScoreBreakdown, ScoreComponent, ScoreWeights, StyleEvidence, StyleFit,
@@ -9,6 +9,19 @@ import type {
 const components = Object.keys(scoringConfig.weights) as ScoreComponent[];
 const dayMs = 86_400_000;
 const round = (value: number) => Math.round(value * 100) / 100;
+const categoryWeights = { styleFit: 0, retrievalRelevance: 25, performance: 50, productMention: 13, consistency: 7, recency: 5 };
+
+function categoryScore(breakdown: ScoreBreakdown, official: boolean) {
+  const score = Object.entries(categoryWeights).reduce((sum, [key, weight]) =>
+    sum + (breakdown[key as keyof ScoreBreakdown] ?? 0) * weight / 100, 0);
+  const factor = official ? 0.5 : 1;
+  return { score: round(score * factor), appliedWeights: categoryWeights };
+}
+
+function reach(views: number | null, followers: number) {
+  return 100 * (0.7 * Math.min(1, Math.log10(1 + Math.max(0, views ?? 0)) / 7)
+    + 0.3 * Math.min(1, Math.log10(1 + Math.max(0, followers)) / 7)) / (views === null ? 0.3 : 1);
+}
 
 function identity(video: OrianeContent) {
   return `${video.platform}:${video.profileHandle.toLowerCase()}`;
@@ -78,13 +91,13 @@ export function rankAccounts(results: OrianeContent[], asOf: number, storyline?:
   const evidenceFactor = storyline ? briefEvidence(storyline) : () => 1;
   const groups = new Map<string, {
     video: OrianeContent; position: number; factor: number;
-    match: Pick<RankedAccount, "matchType" | "matchedConcepts">;
+    match: Pick<RankedAccount, "matchType" | "matchedConcepts"> & { productMention: boolean };
   }[]>();
   const seen = new Set<string>();
   for (const [position, video] of results.entries()) {
     if (seen.has(video.id)) continue;
     seen.add(video.id);
-    const match = brief ? matchBrief(brief, video) : { matchType: "full" as const, matchedConcepts: [] };
+    const match = brief ? matchBrief(brief, video) : { matchType: "full" as const, matchedConcepts: [], productMention: false };
     if (!match) continue;
     const key = identity(video);
     const group = groups.get(key) ?? [];
@@ -102,6 +115,7 @@ export function rankAccounts(results: OrianeContent[], asOf: number, storyline?:
   return candidates.map(({ id, evidence, performance }): RankedAccount => {
     const latest = evidence.toSorted((a, b) => Date.parse(b.video.publishedAt) - Date.parse(a.video.publishedAt))[0].video;
     const ordered = evidence.toSorted((a, b) => Number(a.match.matchType === "partial") - Number(b.match.matchType === "partial")
+      || Number(b.match.productMention) - Number(a.match.productMention)
       || b.match.matchedConcepts.length - a.match.matchedConcepts.length || b.factor - a.factor || a.position - b.position);
     const best = ordered[0];
     const bestRank = 1 - best.position / Math.max(1, results.length - 1);
@@ -109,15 +123,29 @@ export function rankAccounts(results: OrianeContent[], asOf: number, storyline?:
     const signalRatio = scoringConfig.retrievalSignals.filter((signal) => matched.has(signal)).length
       / scoringConfig.retrievalSignals.length;
     const age = Math.max(0, asOf - Date.parse(latest.publishedAt));
+    const { productMention, ...match } = best.match;
+    const official = Boolean(brief && isOfficialAccount(latest));
+    const views = brief ? median(evidence.flatMap(({ video }) =>
+      typeof video.viewsCount === "number" && Number.isFinite(video.viewsCount) ? [video.viewsCount] : [])) : null;
     const scoreBreakdown: ScoreBreakdown = {
       styleFit: null,
-      retrievalRelevance: round((70 * signalRatio + 30 * bestRank) * best.factor),
-      performance: round(percentile(performance, performances)),
+      retrievalRelevance: brief
+        ? round(match.matchType === "partial" ? 45 : Math.min(100, 85 + 5 * (new Set(ordered.flatMap(({ match }) => match.matchedConcepts)).size - 1)))
+        : round((70 * signalRatio + 30 * bestRank) * best.factor),
+      performance: round(brief ? reach(views, latest.profileFollowersCount) : percentile(performance, performances)),
+      ...(brief && { productMention: productMention ? 100 : 0 }),
       consistency: round(Math.min(evidence.length / scoringConfig.matchingVideoCap, 1) * 100),
       recency: Number.isFinite(age) ? round(100 * 2 ** (-age / (scoringConfig.recencyHalfLifeDays * dayMs))) : 0,
     };
     return {
-      ...best.match,
+      ...match,
+      ...(brief && { categoryMatch: {
+        productMention,
+        reason: (productMention ? `A proof clip mentions ${new Intl.ListFormat("en").format(match.matchedConcepts)}.`
+          : match.matchType === "partial" ? `The proof clips match part of the brief: ${new Intl.ListFormat("en").format(match.matchedConcepts)}.`
+          : `Category fit: ${new Intl.ListFormat("en").format(match.matchedConcepts)}. No direct product mention found in these clips.`)
+          + (official ? " This account looks like an official brand account and was ranked lower." : ""),
+      } }),
       id,
       handle: latest.profileHandle,
       displayName: latest.profileDisplayName,
@@ -126,7 +154,7 @@ export function rankAccounts(results: OrianeContent[], asOf: number, storyline?:
       profilePictureUrl: latest.profilePictureUrl,
       bio: latest.profileBio,
       verified: latest.profileVerified,
-      ...applyWeights(scoreBreakdown),
+      ...(brief ? categoryScore(scoreBreakdown, official) : applyWeights(scoreBreakdown)),
       scoreMode: "code-only",
       scoreBreakdown,
       styleReason: null,

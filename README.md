@@ -4,9 +4,9 @@
 
 Doppel is a creator scout for brands that want a shortlist they can actually use. Start at `/scout` with a launch brief and, optionally, a product photo or short clip. Answer Doppel’s follow-up nudges or skip them. Visual uploads can inform the search through visual cues; you can add those cues manually without a model key.
 
-Live search uses Oriane to find videos across TikTok, Instagram, and YouTube. Doppel ranks creator accounts and shows the breakdown: **Style fit, Relevance, Performance, Consistency, and Recency**. Open **View clips** for creator details and the real videos behind a match, or **Draft DM** to edit and copy a message citing one of those clips. Doppel never sends the message. When there’s a full match with proof, you can build a campaign pack with creative angles and cited clips. The region picker filters by clip country, not where the creator lives; clips without a country tag only appear under **Anywhere**.
+Live search uses Oriane to find videos across TikTok, Instagram, and YouTube. Doppel searches for the product and adjacent creator niches, so a creator can be a full match without mentioning the product. Open **View clips** for creator details and the real videos behind a match, or **Draft DM** to edit and copy a message citing one of those clips. Doppel never sends the message. When there’s a full match with proof, you can build a campaign pack with creative angles and cited clips. The region picker filters by clip country, not where the creator lives; clips without a country tag only appear under **Anywhere**.
 
-Social metrics, dates, and clip metadata come from Oriane (live or saved). Missing metrics aren’t invented. Doppel computes the overall score in code; when an evidence-based Groq style assessment is available it contributes to Style fit. Otherwise the remaining dimensions are reweighted and the score is labeled **Code-only score**.
+Social metrics, dates, and clip metadata come from Oriane (live or saved). Missing metrics aren’t invented. Live scores combine **Reach** (50%, log-scaled views and followers), **Category fit** (25%), **Product mention** (13%), **Consistency** (7%), and **Recency** (5%). Suspected official brand accounts are down-ranked. Saved replays retain their original scoring breakdowns.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ Open [localhost:3000](http://localhost:3000), then click **Start my brief**. For
 | --- | --- |
 | `USE_FIXTURES` | Defaults to `true` in `.env.example`: replay saved searches without calling Oriane. Set it to `false` for live search. |
 | `ORIANE_API_KEY` | Required for live Oriane retrieval. Not needed for saved searches. |
-| `GROQ_API_KEY` | Optional. In live mode it enables model-assisted features such as search planning, style assessment, and outreach. Without it, Doppel uses code-based planning and template fallbacks. |
+| `GROQ_API_KEY` | Optional. In live mode it enables features such as model-assisted search planning and outreach, but does not rank creators. Without it, Doppel uses code-based planning and template fallbacks. |
 | `LLM_MODEL` | Text model override: `openai/gpt-oss-120b` is the default; set `openai/gpt-oss-20b` to use the smaller model. |
 
 Keep keys in your local, gitignored `.env.local`. Leave `ENABLE_FIXTURE_GROQ` unset for a keyless demo; setting it to `true` with a Groq key enables live visual-cue and follow-up generation in fixture mode.
