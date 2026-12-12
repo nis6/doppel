@@ -117,3 +117,13 @@ test("a scent or flavor modifier alone cannot match the product search", () => {
     assert.ok(terms.includes(head), `${storyline}: product query is missing ${head}`);
   }
 });
+
+test("niche caption search matches plain phrases as well as hashtag spellings", () => {
+  const storyline = "organic hand soap brand";
+  const brief = analyzeBrief(storyline);
+  const plan = codeNichePlan(brief.plan, brief.productHead, storyline);
+  const clause = buildNicheSearch(plan, brief.plan.followerRange).body.queries[0].queries.find(({ name }) => name === "niche_caption")!;
+  assert.ok(clause.filters.caption!.includesExactly.values.includes("get ready with me"));
+  assert.ok(clause.filters.caption!.includesExactly.values.includes("getreadywithme"));
+  assert.ok(clause.filters.hashtags!.exactMatch.values.includes("getreadywithme"));
+});

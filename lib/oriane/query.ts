@@ -9,7 +9,7 @@ export function buildNicheSearch(plan: NichePlan, followerRange: SearchPlan["fol
   const queries = [
     { name: "product", operator: "or", filters: { transcript: product, caption: product, hashtags: { exactMatch: { values: productTags } } } },
     { name: "niche_spoken", operator: "and", filters: { transcript: phrases(plan.nicheTerms) } },
-    { name: "niche_caption", operator: "or", filters: { caption: phrases(plan.nicheHashtags), hashtags: { exactMatch: { values: plan.nicheHashtags } } } },
+    { name: "niche_caption", operator: "or", filters: { caption: phrases([...new Set([...plan.nicheTerms, ...plan.nicheHashtags])]), hashtags: { exactMatch: { values: plan.nicheHashtags } } } },
   ];
   return {
     path: "contents/search?projection=default&limit=50&sort=transcriptRelevance,viewsCount",
