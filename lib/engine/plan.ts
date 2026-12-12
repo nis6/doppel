@@ -53,7 +53,7 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
 }
 
 export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string): NichePlan {
-  const head = subject.replace(/^\S+[-\s](?:scented|flavou?red)\s+/i, "");
+  const head = subject.replace(/^.+?[-\s](?:scented|flavou?red)\s+/i, "");
   const fitness = /\b(?:protein|gym|workout|fitness)\b/i.test(brief);
   const niche = creatorNiche(fitness ? "fitness" : head);
   const selfCare = niche.label === "Lifestyle and self-care";

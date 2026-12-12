@@ -135,3 +135,11 @@ test("niche caption search matches plain phrases as well as hashtag spellings", 
   assert.ok(clause.filters.caption!.includesExactly.values.includes("getreadywithme"));
   assert.ok(clause.filters.hashtags!.exactMatch.values.includes("getreadywithme"));
 });
+
+test("code planner uses the product head after multi-word scent and flavor modifiers", () => {
+  for (const storyline of ["vanilla bean-scented dog perfume", "salted caramel-flavoured protein bar"]) {
+    const brief = analyzeBrief(storyline);
+    const plan = codeNichePlan(brief.plan, brief.productHead, storyline);
+    assert.equal(plan.productTerms[0], storyline.split(/(?:scented|flavoured) /)[1]);
+  }
+});
