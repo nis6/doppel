@@ -39,12 +39,27 @@ test("Dubai chocolate as an audience interest does not earn product credit", () 
   for (const storyline of ["lip gloss for fans of Dubai chocolate", "lip gloss for Dubai chocolate lovers"]) {
     const brief = analyzeBrief(storyline);
     const fallback = codeNichePlan(brief.plan, brief.productHead, storyline);
-    const refined = { ...fallback, productTerms: ["lip gloss", "Dubai chocolate", "dubaichocolate"] };
+    const refined = { ...fallback, productTerms: ["lip gloss", "Dubai chocolate", "dubaichocolate", "Dubai-style chocolate"] };
     for (const plan of [fallback, mergeNichePlans(fallback, refined, brief.productHead, brief.productModifiers)]) {
       const { filters } = buildNicheSearch(plan, brief.plan.followerRange).body.queries[0].queries[0];
       assert.ok(plan.productTerms.includes("lip gloss"));
       assert.ok(!filters.caption!.includesExactly.values.some((term) => /dubai/i.test(term)));
       assert.ok(!filters.hashtags!.exactMatch.values.includes("dubaichocolate"));
+    }
+  }
+});
+
+test("Dubai-style chocolate bars keep the canonical product alias and hashtag", () => {
+  for (const storyline of ["Dubai-style chocolate bars", "Dubai style chocolate bars"]) {
+    const brief = analyzeBrief(storyline);
+    const fallback = codeNichePlan(brief.plan, brief.productHead, storyline);
+    const refined = { ...fallback, productTerms: [brief.productHead, "Dubai chocolate", "dubaichocolate"] };
+    const merged = mergeNichePlans(fallback, refined, brief.productHead, brief.productModifiers);
+    assert.ok(merged.productTerms.includes("dubaichocolate"));
+    for (const plan of [fallback, merged]) {
+      const { filters } = buildNicheSearch(plan, brief.plan.followerRange).body.queries[0].queries[0];
+      assert.ok(filters.caption!.includesExactly.values.includes("Dubai chocolate"));
+      assert.ok(filters.hashtags!.exactMatch.values.includes("dubaichocolate"));
     }
   }
 });

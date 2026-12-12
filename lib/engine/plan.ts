@@ -53,7 +53,7 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
 }
 
 const scentModifier = /^(.+?)[-\s](?:scented|flavou?red)\s+/i;
-const dubaiChocolate = /\bdubai[\s-]*chocolate\b/i;
+const dubaiChocolate = /\bdubai(?:[\s-]+style[\s-]+|[\s-]*)chocolate\b/i;
 
 function namesDubaiChocolate(heads: string[], brief: string) {
   return heads.some((head) => dubaiChocolate.test(head))
