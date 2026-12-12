@@ -19,6 +19,22 @@ test("Dubai example retains the established product name and hashtag", () => {
   assert.ok(filters.hashtags!.exactMatch.values.includes("dubaichocolate"));
 });
 
+test("Dubai as a launch city is not a product alias, even when suggested by Groq", () => {
+  const storyline = "dark chocolate for a Dubai launch";
+  const brief = analyzeBrief(storyline);
+  const fallback = codeNichePlan(brief.plan, brief.productHead, storyline);
+  assert.ok(fallback.productTerms.includes("dark chocolate"));
+  assert.ok(!fallback.productTerms.includes("Dubai chocolate"));
+  const refined = { ...fallback, productTerms: ["dark chocolate", "Dubai chocolate", "dubaichocolate", "dark chocolate bar"] };
+  const merged = mergeNichePlans(fallback, refined, brief.productHead, []);
+  assert.ok(merged.productTerms.includes("dark chocolate bar"));
+  assert.ok(!merged.productTerms.some((term) => /dubai/i.test(term)));
+  for (const explicit of ["Dubai chocolate", "dubaichocolate"]) {
+    const named = analyzeBrief(explicit);
+    assert.ok(codeNichePlan(named.plan, named.productHead, explicit).productTerms.some((term) => term.toLowerCase() === "dubai chocolate"));
+  }
+});
+
 test("requires complete concept phrases and puts supported mash-up matches first", () => {
   const storyline = "luxury dog perfume that smells like pizza";
   const brief = analyzeBrief(storyline);

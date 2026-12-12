@@ -53,6 +53,12 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
 }
 
 const scentModifier = /^(.+?)[-\s](?:scented|flavou?red)\s+/i;
+const dubaiChocolate = /\bdubai[\s-]*chocolate\b/i;
+
+function namesDubaiChocolate(brief: string) {
+  return dubaiChocolate.test(brief)
+    || (/\bpistachio[- ]kataifi chocolate bar\b/i.test(brief) && /\bin Dubai\b/i.test(brief));
+}
 
 export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string, additionalHeads: string[] = []): NichePlan {
   const head = subject.replace(scentModifier, "");
@@ -65,7 +71,7 @@ export function codeNichePlan(baseline: SearchPlan, subject: string, brief: stri
   const nicheHashtags = [...new Set([...nicheTerms, ...(selfCare ? ["grwm", "clean girl aesthetic"] : niche.evidence)]
     .map((term) => term.replace(/[^a-z0-9]/gi, "").toLowerCase()))].slice(0, 8);
   const normalizedHead = ` ${topicWords(head).join(" ")} `;
-  const establishedNames = /\bchocolate\b/i.test(head) && /\bdubai\b/i.test(brief) ? ["Dubai chocolate"] : [];
+  const establishedNames = namesDubaiChocolate(brief) ? ["Dubai chocolate"] : [];
   const productKeywords = productCategory(head)?.queries ?? baseline.spokenKeywords.filter((term) =>
     ` ${topicWords(term).join(" ")} `.includes(normalizedHead));
   const productTerms = [...new Set([head, ...additionalHeads, ...establishedNames, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
@@ -83,10 +89,13 @@ export function mergeNichePlans(baseline: NichePlan, refined: NichePlan | null, 
   const modifierOnly = new Set([...modifiers, subject.match(scentModifier)?.[1] ?? ""]
     .filter(Boolean).map((term) => topicWords(term).join(" ")));
   const productTerms = new Map<string, string>();
+  const allowsDubaiChocolate = baseline.productTerms.some((term) => dubaiChocolate.test(term));
   for (const term of [...baseline.productTerms, ...refined.productTerms]) {
     const key = term.toLowerCase();
     const literal = topicWords(term).join(" ").replace(/\s+(?:recipes?|reviews?|taste tests?)$/i, "");
-    if (!modifierOnly.has(literal) && !productTerms.has(key)) productTerms.set(key, term);
+    if (!modifierOnly.has(literal) && !productTerms.has(key) && (allowsDubaiChocolate || !dubaiChocolate.test(term))) {
+      productTerms.set(key, term);
+    }
   }
   return { ...refined, productTerms: [...productTerms.values()] };
 }
