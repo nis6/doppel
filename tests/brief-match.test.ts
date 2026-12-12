@@ -64,6 +64,43 @@ test("Dubai-style chocolate bars keep the canonical product alias and hashtag", 
   }
 });
 
+test("Dubai-style chocolate flavor does not give dessert clips lip-gloss product credit", () => {
+  const storyline = "Dubai-style chocolate lip gloss";
+  const brief = analyzeBrief(storyline);
+  const fallback = codeNichePlan(brief.plan, brief.productHead, storyline);
+  const refined = { ...fallback, productTerms: ["lip gloss", "Dubai chocolate", "Dubai-style chocolate", "dubaichocolate"] };
+  const merged = mergeNichePlans(fallback, refined, brief.productHead, brief.productModifiers);
+  for (const plan of [fallback, merged]) {
+    const { filters } = buildNicheSearch(plan, brief.plan.followerRange).body.queries[0].queries[0];
+    assert.ok(plan.productTerms.includes(brief.productHead));
+    assert.ok(!filters.caption!.includesExactly.values.some((term) => /^dubai(?:[- ]style)?[- ]?chocolate$/i.test(term)));
+    assert.ok(!filters.hashtags!.exactMatch.values.includes("dubaichocolate"));
+  }
+});
+
+test("Dubai launch context in a later sentence identifies the pistachio-kataifi bar", () => {
+  const storyline = "I made a pistachio-kataifi chocolate bar. Launching in Dubai next month.";
+  const brief = analyzeBrief(storyline);
+  const fallback = codeNichePlan(brief.plan, brief.productHead, storyline);
+  const refined = { ...fallback, productTerms: [brief.productHead, "dubaichocolate"] };
+  const merged = mergeNichePlans(fallback, refined, brief.productHead, brief.productModifiers);
+  const { filters } = buildNicheSearch(merged, brief.plan.followerRange).body.queries[0].queries[0];
+  assert.ok(merged.productTerms.includes("dubaichocolate"));
+  assert.ok(filters.hashtags!.exactMatch.values.includes("dubaichocolate"));
+});
+
+test("a later sentence can explicitly name the launched chocolate, but not an audience interest", () => {
+  for (const name of ["It's Dubai chocolate.", "It is Dubai chocolate."]) {
+    const storyline = `Launching a new chocolate bar. ${name}`;
+    const brief = analyzeBrief(storyline);
+    const plan = codeNichePlan(brief.plan, brief.productHead, storyline);
+    assert.ok(plan.productTerms.includes("Dubai chocolate"));
+  }
+  const storyline = "Launching a lip gloss. It is for Dubai chocolate lovers.";
+  const brief = analyzeBrief(storyline);
+  assert.ok(!codeNichePlan(brief.plan, brief.productHead, storyline).productTerms.includes("Dubai chocolate"));
+});
+
 test("requires complete concept phrases and puts supported mash-up matches first", () => {
   const storyline = "luxury dog perfume that smells like pizza";
   const brief = analyzeBrief(storyline);

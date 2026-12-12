@@ -54,11 +54,23 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
 
 const scentModifier = /^(.+?)[-\s](?:scented|flavou?red)\s+/i;
 const dubaiChocolate = /\bdubai(?:[\s-]+style[\s-]+|[\s-]*)chocolate\b/i;
+const dubaiChocolateAlias = "Dubai chocolate";
+const pistachioKataifiBar = "pistachio kataifi chocolate bar";
+
+function isDubaiChocolateProduct(phrase: string) {
+  const name = phrase.match(dubaiChocolate);
+  return name?.index === 0 && ["", "bar", "bars"].includes(topicWords(phrase.slice(name[0].length)).join(" "));
+}
 
 function namesDubaiChocolate(heads: string[], brief: string) {
-  return heads.some((head) => dubaiChocolate.test(head))
-    || (heads.some((head) => /^pistachio[- ]kataifi chocolate bar$/i.test(head))
-      && /\bpistachio[- ]kataifi chocolate bar in Dubai\b/i.test(brief.split("\n", 1)[0]));
+  const sentences = brief.split(/[.!?\n]+/u).map((sentence) => sentence.trim());
+  const explicitNames = sentences.map((sentence) =>
+    sentence.match(/^it(?:['’]s| is)\s+(?:(?:a|an|the)\s+)?(.+)$/i)?.[1] ?? "");
+  if ([...heads, ...explicitNames].some(isDubaiChocolateProduct)) return true;
+
+  return heads.some((head) => topicWords(head).join(" ") === pistachioKataifiBar)
+    && sentences.some((sentence) => /\blaunch(?:es|ing)? in Dubai\b/i.test(sentence)
+      || ` ${topicWords(sentence).join(" ")} `.includes(` ${pistachioKataifiBar} in dubai `));
 }
 
 export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string, additionalHeads: string[] = []): NichePlan {
@@ -73,7 +85,7 @@ export function codeNichePlan(baseline: SearchPlan, subject: string, brief: stri
     .map((term) => term.replace(/[^a-z0-9]/gi, "").toLowerCase()))].slice(0, 8);
   const normalizedHead = ` ${topicWords(head).join(" ")} `;
   const heads = [head, ...additionalHeads];
-  const establishedNames = namesDubaiChocolate(heads, brief) ? ["Dubai chocolate"] : [];
+  const establishedNames = namesDubaiChocolate(heads, brief) ? [dubaiChocolateAlias] : [];
   const productKeywords = productCategory(head)?.queries ?? baseline.spokenKeywords.filter((term) =>
     ` ${topicWords(term).join(" ")} `.includes(normalizedHead));
   const variants = heads.map(joinProductWords).filter((term, index) => term !== heads[index]);
@@ -92,11 +104,12 @@ export function mergeNichePlans(baseline: NichePlan, refined: NichePlan | null, 
   const modifierOnly = new Set([...modifiers, subject.match(scentModifier)?.[1] ?? ""]
     .filter(Boolean).map((term) => topicWords(term).join(" ")));
   const productTerms = new Map<string, string>();
-  const allowsDubaiChocolate = baseline.productTerms.some((term) => dubaiChocolate.test(term));
+  const allowsDubaiChocolate = baseline.productTerms.includes(dubaiChocolateAlias);
   for (const term of [...baseline.productTerms, ...refined.productTerms]) {
     const key = term.toLowerCase();
     const literal = topicWords(term).join(" ").replace(/\s+(?:recipes?|reviews?|taste tests?)$/i, "");
-    if (!modifierOnly.has(literal) && !productTerms.has(key) && (allowsDubaiChocolate || !dubaiChocolate.test(term))) {
+    const isBaselineTerm = baseline.productTerms.includes(term);
+    if (!modifierOnly.has(literal) && !productTerms.has(key) && (isBaselineTerm || allowsDubaiChocolate || !dubaiChocolate.test(term))) {
       productTerms.set(key, term);
     }
   }
