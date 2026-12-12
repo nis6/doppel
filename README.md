@@ -4,7 +4,7 @@
 
 Doppel is a creator scout for brands that want a shortlist they can actually use. Start at `/scout` with a launch brief and, optionally, a product photo or short clip. Answer Doppel’s follow-up nudges or skip them. Visual uploads can inform the search through visual cues; you can add those cues manually without a model key.
 
-Live search uses Oriane to find videos across TikTok, Instagram, and YouTube. Doppel searches for the product and adjacent creator niches, so a creator can be a full match without mentioning the product. Open **View clips** for creator details and the real videos behind a match, or **Draft DM** to edit and copy a message citing one of those clips. Doppel never sends the message. When there’s a full match with proof, you can build a campaign pack with creative angles and cited clips. The region picker prioritizes clip location tags and relevant place mentions, keeps untagged clips as fallbacks, and excludes clips tagged in other countries. A place mention does not establish where a creator lives.
+Live search uses Oriane to find videos across TikTok, Instagram, and YouTube. Doppel searches for the product and adjacent creator niches, so a creator can be a full match without mentioning the product. Open **View clips** for creator details and the real videos behind a match, or **Draft DM** to edit and copy a message citing one of those clips. Doppel never sends the message. When there’s a full match with proof, you can build a campaign pack with creative angles and cited clips. The region picker filters by clip country, not where the creator lives; clips without a country tag only appear under **Anywhere**.
 
 Social metrics, dates, and clip metadata come from Oriane (live or saved). Missing metrics aren’t invented. Live scores combine **Audience fit** (35%), **Reach** (20%, follower percentile), **Performance** (20%, median views per follower percentile), **Relevance** (15%), and **Recency** (10%). When audience fit isn’t available, the other weights are renormalized. Saved replays retain their original scoring breakdowns.
 
@@ -31,7 +31,7 @@ Keep keys in your local, gitignored `.env.local`. Leave `ENABLE_FIXTURE_GROQ` un
 
 ## Six saved searches
 
-Fixture mode matches product terms in the brief and its added context, not exact sentences. These counts are creator accounts **before** a region filter. Unmatched briefs show clickable saved examples rather than unrelated creators. Only the Dubai snapshot has stored clip locations; other replays can still appear with **Location unknown**.
+Fixture mode matches product terms in the brief and its added context, not exact sentences. These counts are creator accounts **before** a region filter. Unmatched briefs show clickable saved examples rather than unrelated creators. Only the Dubai snapshot has stored clip locations; other replays keep their untagged clips.
 
 | Saved brief | Matching terms | Accounts |
 | --- | --- | ---: |

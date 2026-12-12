@@ -158,7 +158,7 @@ export function ScoutWorkspace({ demoStoryline, countries, savedSearchExamples, 
                     ? "I don’t have a saved search for this brief yet. Pick one below and I’ll pull up real clips."
                     : view.result.notice === "fixture-region-empty"
                       ? "The selected regions filtered out all the saved clips. Search Anywhere to see the full replay, including clips without saved locations."
-                    : input.regions?.length ? "Try another country or search Anywhere to broaden the shortlist."
+                    : input.regions?.length ? "Try another country or switch to Anywhere to include clips without a location tag."
                       : "Try giving us a little more detail about what you’re launching or the videos you’re looking for."}</p>
                   {view.result.suggestedAngles.length > 0 && <div className="identity-meta" aria-label="Suggested search angles">
                     {view.result.suggestedAngles.map((angle) => <button className="quiet-button platform" key={angle}

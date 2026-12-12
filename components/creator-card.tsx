@@ -127,8 +127,7 @@ export function CreatorCard({ creator, rank, detailAction, expanded = false }: {
             <span title={exact.format(creator.followersCount)}>{compact.format(creator.followersCount)} followers</span>
             {creator.matchType === "partial" && <span className="platform">Partial twin</span>}
             {creator.matchType === "product" && <span className="platform product-match">Mentioned your product</span>}
-            {creator.matchType === "niche" && <span className="platform niche-match">Fits your niche</span>}
-            {creator.regionEvidence && <span className="platform">{creator.regionEvidence.label}</span>}</div>
+            {creator.matchType === "niche" && <span className="platform niche-match">Fits your niche</span>}</div>
         </div>
         <div className="match-score">
           {rank === 1 && !expanded && creator.matchType !== "partial" && <Mascot pose="celebrate" className="match-mascot" />}

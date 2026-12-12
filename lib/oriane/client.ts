@@ -1,7 +1,6 @@
 import "server-only";
 import type { OrianeSearchResponse, SearchPlan } from "./types.ts";
-import { buildNicheSearch, buildSearch, nicheResultLimit } from "./query.ts";
-import { videosInRegions } from "../engine/regions.ts";
+import { buildNicheSearch, buildSearch } from "./query.ts";
 import { OrianeHttpError, retryOriane } from "./retry.ts";
 
 async function post<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
@@ -18,19 +17,10 @@ async function post<T>(path: string, body: unknown, signal: AbortSignal): Promis
   if (!response.ok) throw new OrianeHttpError(response.status);
   return response.json() as Promise<T>;
 }
-export async function retrieve(plan: SearchPlan, productImageUrl?: string, regions: string[] = []) {
+export async function retrieve(plan: SearchPlan, productImageUrl?: string) {
   if (plan.niche) {
-    const niche = plan.niche;
-    const search = (regions: string[], limit: number) => {
-      const query = buildNicheSearch(niche, plan.followerRange, regions, limit);
-      return retryOriane((signal) => post<OrianeSearchResponse>(query.path, query.body, signal));
-    };
-    const local = await search(regions, nicheResultLimit);
-    if (!regions.length || local.data.results.length === nicheResultLimit) return local;
-    const broad = await search([], nicheResultLimit - local.data.results.length);
-    const matches = videosInRegions([...local.data.results, ...broad.data.results], regions);
-    const unique = [...new Map(matches.map((clip) => [clip.id, clip])).values()];
-    return { ...local, data: { ...local.data, results: unique } };
+    const query = buildNicheSearch(plan.niche, plan.followerRange);
+    return retryOriane((signal) => post<OrianeSearchResponse>(query.path, query.body, signal));
   }
   let assetId: string | undefined;
   return retryOriane(async (signal) => {

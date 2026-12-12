@@ -100,6 +100,6 @@ export function RegionFilter({ countries, regions, onApply }: {
       {!options.length && <p role="status">No countries found</p>}
     </div>}
     <p className="region-hint" id={`${id}-hint`}>{regions.length >= maxRegions
-      ? "Remove a country to add another." : "Prioritizes local clips and place mentions."}</p>
+      ? "Remove a country to add another." : "Filters by where clips were posted."}</p>
   </div>;
 }

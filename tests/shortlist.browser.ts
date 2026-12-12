@@ -181,8 +181,9 @@ test("replays saved searches for reworded pickle and Dubai briefs", async ({ pag
     if (label === "Quirky pickle brand") {
       const country = page.getByRole("combobox", { name: "Where should I look?" });
       await country.fill("US");
+      const filtered = page.waitForResponse("**/api/search");
       await country.press("Enter");
-      await expect(page.getByText("Location unknown", { exact: true }).first()).toBeVisible();
+      expect((await (await filtered).json()).creators).toHaveLength(35);
       await page.getByRole("button", { name: "Remove United States" }).click();
       await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
     }
@@ -414,7 +415,7 @@ test("country controls scope shortlist proof to one or multiple saved locations"
   await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
   await picker.fill("Japan");
   await picker.press("Enter");
-  await expect(page.getByText("Location unknown", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "8 creators found" })).toBeVisible();
   await page.getByRole("button", { name: "Remove Japan" }).click();
   await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
 });
