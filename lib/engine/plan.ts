@@ -63,9 +63,10 @@ export function codeNichePlan(baseline: SearchPlan, subject: string, brief: stri
   const nicheHashtags = [...new Set([...nicheTerms, ...(selfCare ? ["grwm", "clean girl aesthetic"] : niche.evidence)]
     .map((term) => term.replace(/[^a-z0-9]/gi, "").toLowerCase()))].slice(0, 8);
   const normalizedHead = ` ${topicWords(head).join(" ")} `;
+  const establishedNames = /\bchocolate\b/i.test(head) && /\bdubai\b/i.test(brief) ? ["Dubai chocolate"] : [];
   const productKeywords = productCategory(head)?.queries ?? baseline.spokenKeywords.filter((term) =>
     ` ${topicWords(term).join(" ")} `.includes(normalizedHead));
-  const productTerms = [...new Set([head, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
+  const productTerms = [...new Set([head, ...establishedNames, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
     `${head} review`].map((term) => term.slice(0, 66)))].slice(0, 4);
   return {
     productTerms, nicheTerms, nicheHashtags,

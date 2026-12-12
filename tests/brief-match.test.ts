@@ -11,6 +11,14 @@ const { search } = fixture as SearchFixture;
 const sample = search.data.results[0];
 const video = (id: string, caption: string) => ({ ...sample, id, profileHandle: id, caption, title: null, media: [], hashtags: [] });
 
+test("Dubai example retains the established product name and hashtag", () => {
+  const brief = analyzeBrief(fixture.storyline);
+  const plan = codeNichePlan(brief.plan, brief.productHead, fixture.storyline);
+  const { filters } = buildNicheSearch(plan, brief.plan.followerRange).body.queries[0].queries[0];
+  assert.ok(filters.caption!.includesExactly.values.includes("Dubai chocolate"));
+  assert.ok(filters.hashtags!.exactMatch.values.includes("dubaichocolate"));
+});
+
 test("requires complete concept phrases and puts supported mash-up matches first", () => {
   const storyline = "luxury dog perfume that smells like pizza";
   const brief = analyzeBrief(storyline);
