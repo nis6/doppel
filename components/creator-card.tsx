@@ -17,11 +17,12 @@ const criteria = [
   ["recency", "Recency", "How recently the creator published their newest matching post."],
 ] as const satisfies readonly (readonly [keyof ScoreBreakdown, string, string])[];
 
-export function ScoreBar({ label, value, weight, explanation }: {
+function ScoreBar({ label, value, weight, explanation, expanded }: {
   label: string;
   value: number | null;
   weight: number;
   explanation: string;
+  expanded: boolean;
 }) {
   return (
     <div className="score-row" title={explanation}>
@@ -29,8 +30,10 @@ export function ScoreBar({ label, value, weight, explanation }: {
       <span className="score-track" aria-hidden="true">
         <span style={{ width: `${value ?? 0}%` }} />
       </span>
-      <span className="score-value">{value === null ? "Not scored" : scoreNumber.format(value)}</span>
-      <span className="score-weight" aria-label={`${scoreNumber.format(weight)} percent weight`}>{scoreNumber.format(weight)}%</span>
+      <span className="score-value" data-unscored={value === null} aria-label={!expanded && value === null ? "Not scored" : undefined}>
+        {value === null ? expanded ? "Not scored" : "—" : scoreNumber.format(value)}
+      </span>
+      {expanded && <span className="score-weight" aria-label={`${scoreNumber.format(weight)} percent weight`}>{scoreNumber.format(weight)}%</span>}
     </div>
   );
 }
@@ -118,15 +121,15 @@ export function CreatorCard({ creator, rank, detailAction, expanded = false }: {
             {creator.styleReason && creator.matchType !== "partial" && <span className="rationale-source">Style assessment from Groq, based on creator evidence</span>}
           </div>
           <div className="score-breakdown">
-            <div className="score-row score-heading"><h4>Score breakdown</h4><span></span><span>Score</span><span>Weight</span></div>
+            <div className="score-row score-heading"><h4>Score breakdown</h4>{expanded && <><span></span><span>Score</span><span>Weight</span></>}</div>
             {criteria.map(([key, label, explanation]) =>
-              <ScoreBar key={key} label={label} value={creator.scoreBreakdown[key]} weight={creator.appliedWeights[key]} explanation={explanation} />)}
+              <ScoreBar key={key} label={label} value={creator.scoreBreakdown[key]} weight={creator.appliedWeights[key]} explanation={explanation} expanded={expanded} />)}
             {creator.scoreMode === "code-only" && <p className="score-note"><strong>Code-only score</strong> · Style wasn’t scored. The other signals make up the full score.</p>}
-            {(expanded || rank === 1) && <details className="score-help" open={expanded || undefined}>
+            <details className="score-help" open={expanded || undefined}>
               <summary>What do these scores mean?</summary>
               <p>Each score is out of 100. Weight shows how much it counts toward the final fit score.</p>
-              <dl>{criteria.map(([key, label, explanation]) => <div key={key}><dt>{label}</dt><dd>{explanation}</dd></div>)}</dl>
-            </details>}
+              <dl>{criteria.map(([key, label, explanation]) => <div key={key}><dt>{label}{!expanded && ` (${scoreNumber.format(creator.appliedWeights[key])}% weight)`}</dt><dd>{explanation}</dd></div>)}</dl>
+            </details>
           </div>
         </div>
         <section className="proof" aria-label="Proof videos">

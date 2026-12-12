@@ -52,6 +52,11 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("heading", { name: "Found your twins 👀" })).toBeVisible();
     const cards = page.locator(".creator-card");
     await expect(cards).toHaveCount(35);
+    await expect(cards.first()).toHaveCSS("padding-inline-start", width <= 570 ? "18px" : "26px");
+    await expect(cards.first()).toHaveCSS("border-top-left-radius", "20px");
+    await expect(cards.first().locator(".score-value")).toHaveCount(5);
+    await expect(cards.first().locator(".score-weight")).toHaveCount(0);
+    await expect(cards.locator('.score-value[data-unscored="true"]').first()).toHaveText("—");
     await expect(cards.first().locator(".match-mascot image")).toHaveAttribute("href", "/brand/doppel-viewfinder.svg");
     await expect(cards.first().locator('.avatar img[data-loaded="true"]')).toBeVisible();
     await expect(page.locator(".rationale-source")).toHaveCount(10);
@@ -59,6 +64,11 @@ for (const width of [1440, 390]) {
     await expect(page.locator(".score-note").first()).toContainText("Code-only score");
     await expect(cards.first().getByRole("link", { name: /Watch video 1/ })).toHaveAttribute("href", /^https:\/\/www\.(tiktok|instagram)\.com\//);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (process.env.CAPTURE_CREATOR_CARD && (width === 1440 || width === 390)) {
+      await cards.first().locator(".proof-image img").evaluateAll((images) =>
+        Promise.all(images.map((img) => (img as HTMLImageElement).decode().catch(() => undefined))));
+      await cards.first().screenshot({ path: `screenshots/doppel-creator-card-${width}.png`, animations: "disabled" });
+    }
     if (process.env.CAPTURE) {
       await cards.first().locator(".proof-image img").evaluateAll((images) =>
         Promise.all(images.map((img) => (img as HTMLImageElement).decode())));
@@ -66,6 +76,7 @@ for (const width of [1440, 390]) {
     }
     await cards.first().getByText("What do these scores mean?").click();
     await expect(cards.first().getByText("Each score is out of 100.", { exact: false })).toBeVisible();
+    await expect(cards.first().getByText(/Style fit \([\d.]+% weight\)/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Search again" })).toBeVisible();
     await expect(page.getByLabel("What are you putting out into the world?")).toHaveValue(/pistachio-kataifi/);
   });
