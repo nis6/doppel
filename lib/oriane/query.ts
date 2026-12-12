@@ -21,7 +21,7 @@ export function buildNicheSearch(plan: NichePlan, followerRange: SearchPlan["fol
       queries: [{ operator: "or", queries }, ...(regions.length ? [{
         operator: "or", filters: { locationCountryCode: { includes: regions }, transcript: location, caption: location,
           profileBio: location, hashtags: { exactMatch: { values: hashtags } } },
-      }] : [])] },
+      }] : [])] as const },
   };
 }
 
