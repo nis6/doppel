@@ -4,6 +4,7 @@ import fixture from "../fixtures/dubai-chocolate.json" with { type: "json" };
 import { analyzeBrief } from "../lib/engine/brief-match.ts";
 import { codeNichePlan, mergeNichePlans, normalizeProductWords, withNicheQueries } from "../lib/engine/plan.ts";
 import { incorporateAudienceFits, rankAccounts, rankAudienceAccounts } from "../lib/engine/rank.ts";
+import { addRegionEvidence, prioritizeRegions, videosInRegions } from "../lib/engine/regions.ts";
 import type { SearchFixture } from "../lib/oriane/types.ts";
 import { buildNicheSearch, buildSearch } from "../lib/oriane/query.ts";
 
@@ -167,4 +168,37 @@ test("normalizes common joined products and retrieves self-care niches for hand 
   const plan = codeNichePlan(brief.plan, brief.productHead, storyline);
   assert.equal(plan.productTerms[0], "hand soap");
   assert.ok(plan.nicheTerms.includes("self care") && plan.nicheTerms.includes("home reset"));
+});
+
+test("adds an independent regional clause without weakening product and niche matching", () => {
+  const brief = analyzeBrief("hand soap");
+  const plan = codeNichePlan(brief.plan, brief.productHead, "hand soap");
+  const { body } = buildNicheSearch(plan, brief.plan.followerRange, ["AE", "JP"]);
+  assert.equal(body.operator, "and");
+  assert.deepEqual(body.queries[0], buildNicheSearch(plan, brief.plan.followerRange).body.queries[0]);
+  const geography = body.queries[1];
+  assert.equal(geography.operator, "or");
+  assert.deepEqual(geography.filters?.locationCountryCode.includes, ["AE", "JP"]);
+  assert.ok(["Dubai", "Abu Dhabi", "UAE", "Japan"].every((term) => geography.filters?.caption.includesExactly.values.includes(term)));
+  assert.ok(["dubai", "uae", "dubaiinfluencer", "mydubai"].every((tag) => geography.filters?.hashtags.exactMatch.values.includes(tag)));
+});
+
+test("ranks UAE proof and mentions ahead of unknowns while dropping explicitly foreign clips", () => {
+  const clips = [
+    { ...video("foreign", "Dubai"), locationCountryCode: "US" },
+    { ...video("unknown", "Self-care"), locationCountryCode: null },
+    { ...video("caption", "A routine in Dubai"), locationCountryCode: null },
+    { ...video("bio", "Self-care"), profileBio: "Abu Dhabi", locationCountryCode: null },
+    { ...video("tag", "Self-care"), hashtags: ["#mydubai"], locationCountryCode: null },
+    { ...video("posted", "Self-care"), locationCountryCode: "AE" },
+  ].map((clip) => ({ ...clip, matchedQueries: ["niche_caption"] }));
+  const allowed = videosInRegions(clips, ["AE"]);
+  const ranked = addRegionEvidence(rankAudienceAccounts(allowed, search.metadata.timestamp), allowed, ["AE"]);
+  assert.deepEqual(Object.fromEntries(ranked.map(({ handle, regionEvidence }) => [handle, regionEvidence?.label])), {
+    posted: "Posted in UAE", bio: "Mentions Abu Dhabi", caption: "Mentions Dubai", tag: "Mentions Dubai", unknown: "Location unknown",
+  });
+  const unknown = ranked.at(-1)!;
+  const hybrid = incorporateAudienceFits(ranked, [{ handle: unknown.id, nicheFit_0_to_10: 10, reason: "Relevant routines." }]);
+  assert.deepEqual(prioritizeRegions(hybrid).map(({ regionEvidence }) => regionEvidence?.kind),
+    ["posted", "mention", "mention", "mention", "unknown"]);
 });

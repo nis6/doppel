@@ -58,8 +58,9 @@ const pickle = await post("search", { storyline: "Looking for creators for a new
 assert.equal(pickle.fixtureLabel, "Quirky pickle brand");
 assert.equal(pickle.creators.length, 35);
 const filteredPickle = await post("search", { storyline: "New deli pickles", regions: ["US"] });
-assert.equal(filteredPickle.notice, "fixture-region-empty");
-assert.deepEqual(filteredPickle.creators, []);
+assert.equal(filteredPickle.notice, null);
+assert.equal(filteredPickle.creators.length, 35);
+assert.ok(filteredPickle.creators.every(({ regionEvidence }) => regionEvidence.kind === "unknown"));
 const picklePack = await post("campaign-pack", { storyline: "New deli pickles" });
 assert.equal(picklePack.source, "template");
-console.log("Saved replay matched a follow-up answer; unknown clip locations excluded; pickle pack used its template.");
+console.log("Saved replay matched a follow-up answer; untagged pickle clips retained; pickle pack used its template.");

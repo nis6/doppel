@@ -11,7 +11,7 @@ import { codeNichePlan, mergeNichePlans, normalizeProductWords } from "./plan.ts
 import { audienceScoring } from "./config.ts";
 import { creatorAudienceEvidence, incorporateAudienceFits, incorporateStyle, rankAccounts, rankAudienceAccounts } from "./rank.ts";
 import type { AudienceFit, RankedSearch } from "./types.ts";
-import { isLocal, videosInRegions } from "./regions.ts";
+import { addRegionEvidence, prioritizeRegions, videosInRegions } from "./regions.ts";
 
 export interface SearchInput {
   storyline: string;
@@ -41,16 +41,7 @@ function rankedResult(
   const asOf = search.metadata.timestamp;
   const evidence = videosInRegions(search.data.results, regions);
   const ranked = source === "live" ? rankAudienceAccounts(evidence, asOf) : rankAccounts(evidence, asOf);
-  const countries = new Map<string, (string | null)[]>();
-  for (const video of search.data.results) {
-    const id = `${video.platform}:${video.profileHandle.toLowerCase()}`;
-    countries.set(id, [...(countries.get(id) ?? []), video.locationCountryCode]);
-  }
-  // Confirmed local creators first, original rank order kept within each group.
-  const creators = regions.length
-    ? [...ranked].sort((a, b) => Number(isLocal(regions, b.bio, countries.get(b.id) ?? []))
-      - Number(isLocal(regions, a.bio, countries.get(a.id) ?? [])))
-    : ranked;
+  const creators = addRegionEvidence(ranked, evidence, regions);
   return {
     source,
     notice,
@@ -66,7 +57,7 @@ function replayFixture(fixture: NonNullable<ReturnType<typeof findFixture>>, not
   const result = rankedResult("fixture", notice, fixture.plan, fixture.search, regions);
   return {
     ...result,
-    creators: incorporateStyle(result.creators, fixture.groq.style.response.fits),
+    creators: prioritizeRegions(incorporateStyle(result.creators, fixture.groq.style.response.fits)),
     scoring: "hybrid",
   };
 }
@@ -78,7 +69,7 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
     if (!replay) return { source: "fixture", notice: "fixture-no-match", plan: null, creators: [], suggestedAngles: [], scoring: "code-only", asOf: null };
 
     const result = replay.kind === "raw" ? replayFixture(replay.fixture, null, regions)
-      : replay.result;
+      : { ...replay.result, creators: addRegionEvidence(replay.result.creators, [], regions) };
     return {
       ...result,
       source: "fixture",
@@ -105,14 +96,14 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
     throw new SearchUnavailable(503, "Live search is not configured.");
   }
 
-  const key = inputHash(richBrief);
+  const key = inputHash([richBrief, [...new Set(regions)].sort()]);
   let result: RankedSearch;
   try {
     const { plan, search } = await cachedRetrieval(key, async () => {
       const baseline = codeNichePlan(brief.plan, brief.productHead, planningBrief, brief.additionalProductHeads);
       const niche = mergeNichePlans(baseline, await planNiches(planningBrief, baseline), brief.productHead, brief.productModifiers);
       const plan = { ...brief.plan, niche, visualDescription: niche.visualDescription };
-      return { plan, search: await retrieve(plan) };
+      return { plan, search: await retrieve(plan, undefined, regions) };
     });
     result = rankedResult("live", null, plan, search, regions, brief);
   } catch (error) {
@@ -125,5 +116,5 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
   if (!process.env.GROQ_API_KEY || !result.creators.length) return result;
   const evidence = creatorAudienceEvidence(result.creators, audienceScoring.batchSize);
   const fits = await cachedAudience(inputHash([key, evidence]), () => assessAudience(richBrief, evidence));
-  return fits ? { ...result, scoring: "hybrid", creators: incorporateAudienceFits(result.creators, fits) } : result;
+  return fits ? { ...result, scoring: "hybrid", creators: prioritizeRegions(incorporateAudienceFits(result.creators, fits)) } : result;
 }

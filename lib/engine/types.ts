@@ -37,6 +37,7 @@ export interface RankedAccount {
   matchType: "full" | "partial" | "product" | "niche";
   matchedConcepts: string[];
   categoryMatch?: { productMention: boolean; reason: string };
+  regionEvidence?: { kind: "posted" | "mention" | "unknown"; label: string };
   audienceScore?: { breakdown: AudienceMetrics; weights: Record<AudienceScoreComponent, number>; subSearches: string[]; reason: string };
   id: string;
   handle: string;

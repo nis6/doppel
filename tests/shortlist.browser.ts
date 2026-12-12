@@ -182,8 +182,8 @@ test("replays saved searches for reworded pickle and Dubai briefs", async ({ pag
       const country = page.getByRole("combobox", { name: "Where should I look?" });
       await country.fill("US");
       await country.press("Enter");
-      await expect(page.getByRole("status")).toContainText("The selected regions filtered out all the saved clips");
-      await page.getByRole("button", { name: "Search Anywhere" }).click();
+      await expect(page.getByText("Location unknown", { exact: true }).first()).toBeVisible();
+      await page.getByRole("button", { name: "Remove United States" }).click();
       await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
     }
     await expect(brief).toHaveValue(storyline);
@@ -401,7 +401,9 @@ test("country controls scope shortlist proof to one or multiple saved locations"
     const ranked = await (await response).json() as import("../lib/shortlist-client").RankedSearch;
     const proof = ranked.creators.flatMap((creator) => creator.proofVideos);
     expect(proof.length).toBeGreaterThan(0);
-    expect(new Set(proof.map((video) => fixture.search.data.results.find((clip) => clip.id === video.id)?.locationCountryCode))).toEqual(new Set(codes));
+    const found = new Set(proof.map((video) => fixture.search.data.results.find((clip) => clip.id === video.id)?.locationCountryCode));
+    expect(codes.every((code) => found.has(code))).toBe(true);
+    expect([...found].every((code) => code === null || codes.some((selected) => selected === code))).toBe(true);
     await expect(page.getByRole("button", { name: `Remove ${country(code)}` })).toBeVisible();
     await expect(picker).toBeFocused();
   }
@@ -412,8 +414,8 @@ test("country controls scope shortlist proof to one or multiple saved locations"
   await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
   await picker.fill("Japan");
   await picker.press("Enter");
-  await expect(page.getByRole("heading", { name: "No twins in those locations yet" })).toBeVisible();
-  await page.getByRole("button", { name: "Search Anywhere" }).click();
+  await expect(page.getByText("Location unknown", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Remove Japan" }).click();
   await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
 });
 
