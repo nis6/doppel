@@ -53,16 +53,20 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
 }
 
 export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string): NichePlan {
+  const head = subject.replace(/^\S+[-\s](?:scented|flavou?red)\s+/i, "");
   const fitness = /\b(?:protein|gym|workout|fitness)\b/i.test(brief);
-  const niche = creatorNiche(fitness ? "fitness" : subject);
+  const niche = creatorNiche(fitness ? "fitness" : head);
   const selfCare = niche.label === "Lifestyle and self-care";
   const nicheTerms = selfCare
     ? ["self care", "home reset", "skincare routine", "get ready with me", "bathroom refresh", "everything shower"]
     : [...new Set([...niche.queries, ...niche.evidence])].slice(0, 6);
   const nicheHashtags = [...new Set([...nicheTerms, ...(selfCare ? ["grwm", "clean girl aesthetic"] : niche.evidence)]
     .map((term) => term.replace(/[^a-z0-9]/gi, "").toLowerCase()))].slice(0, 8);
-  const productTerms = [...new Set([subject, ...baseline.spokenKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
-    `${subject} review`])].map((term) => term.slice(0, 66)).slice(0, 4);
+  const normalizedHead = ` ${topicWords(head).join(" ")} `;
+  const productKeywords = productCategory(head)?.queries ?? baseline.spokenKeywords.filter((term) =>
+    ` ${topicWords(term).join(" ")} `.includes(normalizedHead));
+  const productTerms = [...new Set([head, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
+    `${head} review`].map((term) => term.slice(0, 66)))].slice(0, 4);
   return {
     productTerms, nicheTerms, nicheHashtags,
     visualDescription: selfCare ? "An aesthetic morning routine in a bright bathroom, filmed by a lifestyle creator."

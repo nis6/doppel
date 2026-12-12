@@ -102,3 +102,18 @@ test("niche search joins named clauses and a niche account can outrank a literal
   assert.equal(ranked[0].audienceScore?.weights.audienceFit, 35);
   assert.equal(ranked[0].scoreMode, "hybrid");
 });
+
+test("a scent or flavor modifier alone cannot match the product search", () => {
+  for (const [storyline, head, modifier] of [
+    ["luxury dog perfume that smells like pizza", "dog perfume", "pizza"],
+    ["pizza-scented dog perfume", "dog perfume", "pizza"],
+    ["spicy mango hot sauce lip gloss", "lip gloss", "spicy mango hot sauce"],
+  ]) {
+    const brief = analyzeBrief(storyline);
+    const plan = codeNichePlan(brief.plan, brief.productHead, storyline);
+    const product = buildNicheSearch(plan, brief.plan.followerRange).body.queries[0].queries[0];
+    const terms = product.filters.caption!.includesExactly.values;
+    assert.ok(!terms.includes(modifier), `${storyline}: product query contains standalone modifier ${modifier}`);
+    assert.ok(terms.includes(head), `${storyline}: product query is missing ${head}`);
+  }
+});

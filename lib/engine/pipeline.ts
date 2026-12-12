@@ -100,8 +100,9 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
   let result: RankedSearch;
   try {
     const { plan, search } = await cachedRetrieval(key, async () => {
-      const baseline = codeNichePlan(brief.plan, brief.concepts[0], richBrief);
+      const baseline = codeNichePlan(brief.plan, brief.productHead, richBrief);
       const niche = await planNiches(richBrief, baseline) ?? baseline;
+      if (brief.isMashup || baseline.productTerms[0] !== brief.productHead) niche.productTerms = baseline.productTerms;
       const plan = { ...brief.plan, niche, visualDescription: niche.visualDescription };
       return { plan, search: await retrieve(plan) };
     });

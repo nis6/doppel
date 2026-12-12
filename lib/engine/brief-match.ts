@@ -31,14 +31,15 @@ export function analyzeBrief(storyline: string) {
   if (pair) {
     const baseline = fallbackPlan(storyline);
     const keywords = suggestions.flatMap((concept) => [concept, `${concept} review`]).filter((term) => term.length <= 66);
-    return { concepts, isMashup, suggestions, primaryOnly: false, related: [], directTerms: [], niche: creatorNiche(concepts[0] ?? ""), plan: {
+    return { concepts, isMashup, suggestions, primaryOnly: false, related: [], directTerms: [], niche: creatorNiche(concepts[0] ?? ""),
+      productHead: intro.match(crossover)?.[2] ?? concepts[0], plan: {
       ...baseline, spokenKeywords: keywords,
       hashtags: suggestions.map((term) => term.replace(/[^\p{L}\p{N}]/gu, "")),
       visualDescription: `Independent creators making or reviewing ${suggestions.join(" or ")}.`.slice(0, 300),
     } };
   }
   const plan = fallbackPlan(feature && product ? product : storyline);
-  return { concepts, isMashup, suggestions, primaryOnly: Boolean(feature), plan, niche: creatorNiche(product),
+  return { concepts, isMashup, suggestions, primaryOnly: Boolean(feature), plan, niche: creatorNiche(product), productHead: product,
     directTerms: category ? ["hand soap", "hand wash"] : [],
     related: category?.evidence ?? [] };
 }
