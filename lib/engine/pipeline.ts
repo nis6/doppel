@@ -7,7 +7,7 @@ import type { OrianeSearchResponse, SearchPlan } from "../oriane/types.ts";
 import { createCache, inputHash } from "./cache.ts";
 import { analyzeBrief } from "./brief-match.ts";
 import { combineBrief } from "./brief-context.ts";
-import { codeNichePlan } from "./plan.ts";
+import { codeNichePlan, mergeNichePlans } from "./plan.ts";
 import { audienceScoring } from "./config.ts";
 import { creatorAudienceEvidence, incorporateAudienceFits, incorporateStyle, rankAccounts, rankAudienceAccounts } from "./rank.ts";
 import type { AudienceFit, RankedSearch } from "./types.ts";
@@ -100,9 +100,8 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
   let result: RankedSearch;
   try {
     const { plan, search } = await cachedRetrieval(key, async () => {
-      const baseline = codeNichePlan(brief.plan, brief.productHead, richBrief);
-      const niche = await planNiches(richBrief, baseline) ?? baseline;
-      if (brief.isMashup || baseline.productTerms[0] !== brief.productHead) niche.productTerms = baseline.productTerms;
+      const baseline = codeNichePlan(brief.plan, brief.productHead, richBrief, brief.additionalProductHeads);
+      const niche = mergeNichePlans(baseline, await planNiches(richBrief, baseline), brief.productHead, brief.productModifiers);
       const plan = { ...brief.plan, niche, visualDescription: niche.visualDescription };
       return { plan, search: await retrieve(plan) };
     });

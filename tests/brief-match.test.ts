@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fixture from "../fixtures/dubai-chocolate.json" with { type: "json" };
 import { analyzeBrief } from "../lib/engine/brief-match.ts";
-import { codeNichePlan, withNicheQueries } from "../lib/engine/plan.ts";
+import { codeNichePlan, mergeNichePlans, withNicheQueries } from "../lib/engine/plan.ts";
 import { incorporateAudienceFits, rankAccounts, rankAudienceAccounts } from "../lib/engine/rank.ts";
 import type { SearchFixture } from "../lib/oriane/types.ts";
 import { buildNicheSearch, buildSearch } from "../lib/oriane/query.ts";
@@ -142,4 +142,19 @@ test("code planner uses the product head after multi-word scent and flavor modif
     const plan = codeNichePlan(brief.plan, brief.productHead, storyline);
     assert.equal(plan.productTerms[0], storyline.split(/(?:scented|flavoured) /)[1]);
   }
+});
+
+test("combines refined and fallback product terms without admitting standalone modifiers", () => {
+  const storyline = "candle x hand soap";
+  const brief = analyzeBrief(storyline);
+  const plan = codeNichePlan(brief.plan, brief.productHead, storyline, brief.additionalProductHeads);
+  assert.ok(plan.productTerms.includes("hand soap"));
+  const merged = mergeNichePlans(plan, { ...plan, productTerms: ["candle", "hand soap", "hand wash"] }, brief.productHead, brief.productModifiers);
+  assert.ok(merged.productTerms.includes("hand soap") && merged.productTerms.includes("hand wash"));
+
+  const scent = analyzeBrief("dog perfume that smells like pizza");
+  const fallback = codeNichePlan(scent.plan, scent.productHead, "dog perfume that smells like pizza");
+  const refined = { ...fallback, productTerms: ["dog perfume", "pizza", "pizza reviews", "pet fragrance"] };
+  assert.deepEqual(mergeNichePlans(fallback, refined, scent.productHead, scent.productModifiers).productTerms,
+    ["dog perfume", "dog perfume review", "pet fragrance"]);
 });

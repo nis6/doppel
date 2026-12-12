@@ -52,8 +52,10 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
     ...(niche.evidence.includes("grwm") ? ["grwm"] : []), ...broad.hashtags, ...plan.hashtags])].slice(0, 8) };
 }
 
-export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string): NichePlan {
-  const head = subject.replace(/^.+?[-\s](?:scented|flavou?red)\s+/i, "");
+const scentModifier = /^(.+?)[-\s](?:scented|flavou?red)\s+/i;
+
+export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string, additionalHeads: string[] = []): NichePlan {
+  const head = subject.replace(scentModifier, "");
   const fitness = /\b(?:protein|gym|workout|fitness)\b/i.test(brief);
   const niche = creatorNiche(fitness ? "fitness" : head);
   const selfCare = niche.label === "Lifestyle and self-care";
@@ -66,7 +68,7 @@ export function codeNichePlan(baseline: SearchPlan, subject: string, brief: stri
   const establishedNames = /\bchocolate\b/i.test(head) && /\bdubai\b/i.test(brief) ? ["Dubai chocolate"] : [];
   const productKeywords = productCategory(head)?.queries ?? baseline.spokenKeywords.filter((term) =>
     ` ${topicWords(term).join(" ")} `.includes(normalizedHead));
-  const productTerms = [...new Set([head, ...establishedNames, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
+  const productTerms = [...new Set([head, ...additionalHeads, ...establishedNames, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
     `${head} review`].map((term) => term.slice(0, 66)))].slice(0, 4);
   return {
     productTerms, nicheTerms, nicheHashtags,
@@ -74,6 +76,19 @@ export function codeNichePlan(baseline: SearchPlan, subject: string, brief: stri
       : niche.label === "Fitness" ? "A fitness creator films a gym routine and what they eat around their workout."
       : `A creator films a typical ${niche.label.toLowerCase()} video: ${niche.queries.join(", ")}.`,
   };
+}
+
+export function mergeNichePlans(baseline: NichePlan, refined: NichePlan | null, subject: string, modifiers: string[]): NichePlan {
+  if (!refined) return baseline;
+  const modifierOnly = new Set([...modifiers, subject.match(scentModifier)?.[1] ?? ""]
+    .filter(Boolean).map((term) => topicWords(term).join(" ")));
+  const productTerms = new Map<string, string>();
+  for (const term of [...baseline.productTerms, ...refined.productTerms]) {
+    const key = term.toLowerCase();
+    const literal = topicWords(term).join(" ").replace(/\s+(?:recipes?|reviews?|taste tests?)$/i, "");
+    if (!modifierOnly.has(literal) && !productTerms.has(key)) productTerms.set(key, term);
+  }
+  return { ...refined, productTerms: [...productTerms.values()] };
 }
 
 export function topicWords(text: string) {
