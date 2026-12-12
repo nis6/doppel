@@ -279,22 +279,24 @@ test("live shortlist explains a full niche match without a product mention", asy
     const result = await response.json();
     const [account] = result.creators;
     await route.fulfill({ response, json: { ...result, source: "live", scoring: "code-only", creators: [{
-      ...account, scoreMode: "code-only", styleReason: null,
-      categoryMatch: { productMention: false, reason: "Category fit: get ready with me. No direct product mention found in these clips." },
-      scoreBreakdown: { ...account.scoreBreakdown, styleFit: null, productMention: 0 },
-      appliedWeights: { styleFit: 0, performance: 50, retrievalRelevance: 25, productMention: 13, consistency: 7, recency: 5 },
+      ...account, matchType: "niche", scoreMode: "hybrid", styleReason: null,
+      audienceScore: { reason: "This creator makes routines your audience already watches.",
+        subSearches: ["niche_spoken"],
+        breakdown: { audienceFit: 80, reach: 75, performance: 65, relevance: 45, recency: 90 },
+        weights: { audienceFit: 35, reach: 20, performance: 20, relevance: 15, recency: 10 } },
     }] } });
   });
   await page.goto("/scout");
   await page.getByRole("button", { name: "Use example brief" }).click();
   await page.getByRole("button", { name: "Find my content twins" }).click();
   const card = page.locator(".creator-card").first();
-  await expect(card).toContainText("No direct product mention found in these clips.");
-  await expect(card.getByText("Category fit", { exact: true })).toBeVisible();
+  await expect(card).toContainText("This creator makes routines your audience already watches.");
+  await expect(card.getByText("Fits your niche", { exact: true })).toBeVisible();
+  await expect(card.getByText("Audience fit", { exact: true })).toBeVisible();
   await expect(card.getByText("Partial twin", { exact: true })).toHaveCount(0);
   await card.getByText("What do these scores mean?").click();
-  await expect(card.getByText("Reach (50% weight)")).toBeVisible();
-  await expect(card.getByText("Product mention (13% weight)")).toBeVisible();
+  await expect(card.getByText("Reach (20% weight)")).toBeVisible();
+  await expect(card.getByText("Audience fit (35% weight)")).toBeVisible();
 });
 
 test("product visuals and quick replies reach the saved shortlist", async ({ page }) => {

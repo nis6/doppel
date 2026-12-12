@@ -2,6 +2,7 @@
 import { ArrowUpRight, Clapperboard, Play, ScanLine } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import type { ProofVideo, RankedAccount, ScoreBreakdown } from "../lib/shortlist-client";
+import type { AudienceScoreComponent } from "../lib/engine/types";
 import { Mascot } from "./mascot";
 
 export const platforms = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
@@ -23,16 +24,24 @@ const categoryCriteria = [
   criteria[3],
   criteria[4],
 ] as const satisfies readonly (readonly [keyof ScoreBreakdown, string, string])[];
+const audienceCriteria = [
+  ["audienceFit", "Audience fit", "How well the creator’s content and apparent audience suit your brief."],
+  ["reach", "Reach", "Follower count, log-scaled and compared with the creators in this shortlist."],
+  ["performance", "Performance", "Median views per follower on matching clips, compared with the shortlist."],
+  ["relevance", "Relevance", "A product match or evidence across niche searches."],
+  criteria[4],
+] as const satisfies readonly (readonly [AudienceScoreComponent, string, string])[];
 
-function ScoreBar({ label, value, weight, explanation, expanded }: {
+function ScoreBar({ label, value, weight, explanation, expanded, tooltipWeight = false }: {
   label: string;
   value: number | null;
   weight: number;
   explanation: string;
   expanded: boolean;
+  tooltipWeight?: boolean;
 }) {
   return (
-    <div className="score-row" title={explanation}>
+    <div className="score-row" title={tooltipWeight ? `${explanation} Weight: ${scoreNumber.format(weight)}%.` : explanation}>
       <span>{label}</span>
       <span className="score-track" aria-hidden="true">
         <span style={{ width: `${value ?? 0}%` }} />
@@ -85,6 +94,7 @@ export function ProofVideoTile({ video, handle, index, compactTile }: { video: P
 }
 
 function matchRationale(creator: RankedAccount) {
+  if (creator.audienceScore) return creator.audienceScore.reason;
   if (creator.categoryMatch) return creator.categoryMatch.reason;
   if (creator.matchType === "partial") return `The clips match part of your brief: ${new Intl.ListFormat("en").format(creator.matchedConcepts)}.`;
   if (creator.styleReason) return creator.styleReason;
@@ -104,9 +114,10 @@ export function CreatorCard({ creator, rank, detailAction, expanded = false }: {
   const nameId = useId();
   const clips = expanded ? creator.proofVideos : creator.proofVideos.slice(0, 3);
   const categoryScoring = creator.scoreBreakdown.productMention !== undefined;
+  const audience = creator.audienceScore;
   const scoreCriteria = categoryScoring ? categoryCriteria : criteria;
   return (
-    <article className="creator-card" aria-labelledby={nameId}>
+    <article className={`creator-card${audience ? " audience-card" : ""}`} aria-labelledby={nameId}>
       <header className="creator-head">
         <span className="rank-badge" aria-label={`Rank ${rank}`}>{String(rank).padStart(2, "0")}</span>
         <ProfileImage creator={creator} />
@@ -114,10 +125,12 @@ export function CreatorCard({ creator, rank, detailAction, expanded = false }: {
           <h3 id={nameId}>{creator.displayName?.trim() || `@${creator.handle}`}</h3>
           <div className="identity-meta"><span>@{creator.handle}</span><span className="platform">{platforms[creator.platform]}</span>
             <span title={exact.format(creator.followersCount)}>{compact.format(creator.followersCount)} followers</span>
-            {creator.matchType === "partial" && <span className="platform">Partial twin</span>}</div>
+            {creator.matchType === "partial" && <span className="platform">Partial twin</span>}
+            {creator.matchType === "product" && <span className="platform product-match">Mentioned your product</span>}
+            {creator.matchType === "niche" && <span className="platform niche-match">Fits your niche</span>}</div>
         </div>
         <div className="match-score">
-          {rank === 1 && !expanded && creator.matchType === "full" && <Mascot pose="celebrate" className="match-mascot" />}
+          {rank === 1 && !expanded && creator.matchType !== "partial" && <Mascot pose="celebrate" className="match-mascot" />}
           <span className="eyebrow">Fit score</span>
           <strong>{scoreNumber.format(creator.score)} <small>/ 100</small></strong>
           {!expanded && <span className="score-track overall-score-track" aria-hidden="true"><span style={{ width: `${creator.score}%` }} /></span>}
@@ -128,20 +141,26 @@ export function CreatorCard({ creator, rank, detailAction, expanded = false }: {
           <div className="rationale">
             <h4><ScanLine size={16} aria-hidden="true" /> {creator.matchType === "partial" ? "What this clip matches" : "Why they’re your twin"}</h4>
             <p>{matchRationale(creator)}</p>
+            {audience && creator.scoreMode === "hybrid" && <span className="rationale-source">Audience assessment from Groq, based on creator evidence</span>}
             {creator.styleReason && creator.matchType !== "partial" && <span className="rationale-source">Style assessment from Groq, based on creator evidence</span>}
           </div>
           <div className="score-breakdown">
-            <div className="score-row score-heading"><h4>Score breakdown</h4>{expanded && <><span></span><span>Score</span><span>Weight</span></>}</div>
-            {scoreCriteria.map(([key, label, explanation]) =>
+            <div className="score-row score-heading"><h4>Score breakdown</h4>{expanded && !audience && <><span></span><span>Score</span><span>Weight</span></>}</div>
+            {audience ? audienceCriteria.map(([key, label, explanation]) =>
+              <ScoreBar key={key} label={label} value={audience.breakdown[key]} weight={audience.weights[key]} explanation={explanation} expanded={false} tooltipWeight />)
+              : scoreCriteria.map(([key, label, explanation]) =>
               <ScoreBar key={key} label={label} value={creator.scoreBreakdown[key] ?? null} weight={creator.appliedWeights[key] ?? 0} explanation={explanation} expanded={expanded} />)}
-            {creator.scoreMode === "code-only" && <p className="score-note"><strong>Code-only score</strong> · {categoryScoring
+            {creator.scoreMode === "code-only" && <p className="score-note"><strong>Code-only score</strong> · {audience
+              ? "Audience fit wasn’t assessed. The other signals make up the score."
+              : categoryScoring
               ? "Reach carries the most weight. Product mentions are a bonus."
               : "Style wasn’t scored. The other signals make up the full score."}</p>}
             <details className="score-help" open={expanded || undefined}>
               <summary>What do these scores mean?</summary>
               <p>Each score is out of 100. Weight shows how much it counts toward the final fit score.{categoryScoring
                 && " Suspected official brand accounts are ranked lower."}</p>
-              <dl>{scoreCriteria.map(([key, label, explanation]) => <div key={key}><dt>{label}{!expanded && ` (${scoreNumber.format(creator.appliedWeights[key] ?? 0)}% weight)`}</dt><dd>{explanation}</dd></div>)}</dl>
+              <dl>{audience ? audienceCriteria.map(([key, label, explanation]) => <div key={key}><dt>{label} ({scoreNumber.format(audience.weights[key])}% weight)</dt><dd>{explanation}</dd></div>)
+                : scoreCriteria.map(([key, label, explanation]) => <div key={key}><dt>{label}{!expanded && ` (${scoreNumber.format(creator.appliedWeights[key] ?? 0)}% weight)`}</dt><dd>{explanation}</dd></div>)}</dl>
             </details>
           </div>
         </div>

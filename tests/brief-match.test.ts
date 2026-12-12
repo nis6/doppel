@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fixture from "../fixtures/dubai-chocolate.json" with { type: "json" };
 import { analyzeBrief } from "../lib/engine/brief-match.ts";
-import { withNicheQueries } from "../lib/engine/plan.ts";
-import { rankAccounts } from "../lib/engine/rank.ts";
+import { codeNichePlan, withNicheQueries } from "../lib/engine/plan.ts";
+import { incorporateAudienceFits, rankAccounts, rankAudienceAccounts } from "../lib/engine/rank.ts";
 import type { SearchFixture } from "../lib/oriane/types.ts";
-import { buildSearch } from "../lib/oriane/query.ts";
+import { buildNicheSearch, buildSearch } from "../lib/oriane/query.ts";
 
 const { search } = fixture as SearchFixture;
 const sample = search.data.results[0];
@@ -79,4 +79,26 @@ test("a lifestyle creator can outrank a product mention on reach without admitti
   assert.equal(ranked[1].scoreBreakdown.productMention, 100);
   assert.match(ranked[1].categoryMatch!.reason, /mentions organic hand soap/);
   assert.match(ranked[2].categoryMatch!.reason, /ranked lower/);
+});
+
+test("niche search joins named clauses and a niche account can outrank a literal product match", () => {
+  const brief = analyzeBrief("protein bar for gym girls");
+  const plan = codeNichePlan(brief.plan, brief.concepts[0], "protein bar for gym girls");
+  assert.ok(plan.nicheTerms.includes("workout routine"));
+  assert.ok(plan.productTerms.includes("protein bar"));
+  const request = buildNicheSearch(plan, brief.plan.followerRange);
+  assert.match(request.path, /projection=default&limit=50/);
+  assert.deepEqual(request.body.queries[0].queries.map(({ name }) => name), ["product", "niche_spoken", "niche_caption"]);
+  const accounts = rankAudienceAccounts([
+    { ...video("niche", "Morning workouts"), matchedQueries: ["niche_caption", "niche_spoken"], profileFollowersCount: 5000, viewsCount: 5000 },
+    { ...video("product", "Trying a protein bar"), matchedQueries: ["product"], profileFollowersCount: 1000, viewsCount: 50 },
+  ], search.metadata.timestamp);
+  assert.deepEqual(accounts.map((account) => account.matchType), ["niche", "product"]);
+  assert.equal(accounts[0].audienceScore?.breakdown.relevance, 70);
+  assert.equal(accounts[1].audienceScore?.breakdown.relevance, 100);
+  assert.equal(accounts[0].audienceScore?.weights.audienceFit, 0);
+  const ranked = incorporateAudienceFits(accounts, [{ handle: accounts[0].id, nicheFit_0_to_10: 9, reason: "Workout routines fit the brief." }]);
+  assert.equal(ranked[0].audienceScore?.breakdown.audienceFit, 90);
+  assert.equal(ranked[0].audienceScore?.weights.audienceFit, 35);
+  assert.equal(ranked[0].scoreMode, "hybrid");
 });

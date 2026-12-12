@@ -137,7 +137,7 @@ export function ScoutWorkspace({ demoStoryline, countries, savedSearchExamples, 
               view.result.creators.length ? (
                 <>
                   {view.result.notice === "fixture-live-fallback" && <p className="fallback">Something broke on my end, not yours. Showing saved results.</p>}
-                  {view.result.creators.some((creator) => creator.matchType === "full" && creator.proofVideos.length > 0)
+                  {view.result.creators.some((creator) => creator.matchType !== "partial" && creator.proofVideos.length > 0)
                     && <CampaignPackPanel brief={input} />}
                   <ol className="creator-list">
                     {creators.map((creator, index) => <li key={creator.id} style={{ "--row-delay": `${Math.min(index, 8) * 60}ms` } as CSSProperties}>

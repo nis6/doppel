@@ -1,4 +1,4 @@
-import type { SearchPlan } from "../oriane/types.ts";
+import type { NichePlan, SearchPlan } from "../oriane/types.ts";
 
 const stopWords = new Set([
   "a", "am", "an", "and", "are", "at", "be", "by", "for", "from", "i", "in", "into", "is", "it", "of", "on",
@@ -50,6 +50,25 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
   }, keywords);
   return { ...broad, hashtags: [...new Set([...niche.queries.map((query) => query.replaceAll(" ", "")),
     ...(niche.evidence.includes("grwm") ? ["grwm"] : []), ...broad.hashtags, ...plan.hashtags])].slice(0, 8) };
+}
+
+export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string): NichePlan {
+  const fitness = /\b(?:protein|gym|workout|fitness)\b/i.test(brief);
+  const niche = creatorNiche(fitness ? "fitness" : subject);
+  const selfCare = niche.label === "Lifestyle and self-care";
+  const nicheTerms = selfCare
+    ? ["self care", "home reset", "skincare routine", "get ready with me", "bathroom refresh", "everything shower"]
+    : [...new Set([...niche.queries, ...niche.evidence])].slice(0, 6);
+  const nicheHashtags = [...new Set([...nicheTerms, ...(selfCare ? ["grwm", "clean girl aesthetic"] : niche.evidence)]
+    .map((term) => term.replace(/[^a-z0-9]/gi, "").toLowerCase()))].slice(0, 8);
+  const productTerms = [...new Set([subject, ...baseline.spokenKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
+    `${subject} review`])].map((term) => term.slice(0, 66)).slice(0, 4);
+  return {
+    productTerms, nicheTerms, nicheHashtags,
+    visualDescription: selfCare ? "An aesthetic morning routine in a bright bathroom, filmed by a lifestyle creator."
+      : niche.label === "Fitness" ? "A fitness creator films a gym routine and what they eat around their workout."
+      : `A creator films a typical ${niche.label.toLowerCase()} video: ${niche.queries.join(", ")}.`,
+  };
 }
 
 export function topicWords(text: string) {

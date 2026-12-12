@@ -1,6 +1,6 @@
 import "server-only";
 import type { OrianeSearchResponse, SearchPlan } from "./types.ts";
-import { buildSearch } from "./query.ts";
+import { buildNicheSearch, buildSearch } from "./query.ts";
 import { OrianeHttpError, retryOriane } from "./retry.ts";
 
 async function post<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
@@ -18,6 +18,10 @@ async function post<T>(path: string, body: unknown, signal: AbortSignal): Promis
   return response.json() as Promise<T>;
 }
 export async function retrieve(plan: SearchPlan, productImageUrl?: string) {
+  if (plan.niche) {
+    const query = buildNicheSearch(plan.niche, plan.followerRange);
+    return retryOriane((signal) => post<OrianeSearchResponse>(query.path, query.body, signal));
+  }
   let assetId: string | undefined;
   return retryOriane(async (signal) => {
     if (!assetId) {

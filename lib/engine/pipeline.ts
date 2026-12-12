@@ -1,14 +1,16 @@
 import "server-only";
-import { planBrief } from "../llm/scouting.ts";
+import { assessAudience, planNiches } from "../llm/scouting.ts";
 import { retrieve } from "../oriane/client.ts";
+import { OrianeHttpError } from "../oriane/retry.ts";
 import { findFixture, findSavedReplay } from "../oriane/fixtures.ts";
 import type { OrianeSearchResponse, SearchPlan } from "../oriane/types.ts";
 import { createCache, inputHash } from "./cache.ts";
 import { analyzeBrief } from "./brief-match.ts";
 import { combineBrief } from "./brief-context.ts";
-import { anchorPlan, briefSubject, cleanBriefLead, withNicheQueries } from "./plan.ts";
-import { incorporateStyle, rankAccounts } from "./rank.ts";
-import type { RankedSearch } from "./types.ts";
+import { codeNichePlan } from "./plan.ts";
+import { audienceScoring } from "./config.ts";
+import { creatorAudienceEvidence, incorporateAudienceFits, incorporateStyle, rankAccounts, rankAudienceAccounts } from "./rank.ts";
+import type { AudienceFit, RankedSearch } from "./types.ts";
 import { videosInRegions } from "./regions.ts";
 
 export interface SearchInput {
@@ -26,18 +28,19 @@ export class SearchUnavailable extends Error {
 }
 
 const cachedRetrieval = createCache<{ plan: SearchPlan; search: OrianeSearchResponse }>(15 * 60_000);
+const cachedAudience = createCache<AudienceFit[] | null>(15 * 60_000);
 
 function rankedResult(
   source: RankedSearch["source"],
   notice: RankedSearch["notice"],
   plan: SearchPlan,
   search: OrianeSearchResponse,
-  storyline?: string,
+  regions: string[],
   brief?: ReturnType<typeof analyzeBrief>,
-  regions: string[] = [],
 ): RankedSearch {
   const asOf = search.metadata.timestamp;
-  const creators = rankAccounts(videosInRegions(search.data.results, regions), asOf, storyline, brief);
+  const evidence = videosInRegions(search.data.results, regions);
+  const creators = source === "live" ? rankAudienceAccounts(evidence, asOf) : rankAccounts(evidence, asOf);
   return {
     source,
     notice,
@@ -50,7 +53,7 @@ function rankedResult(
 }
 
 function replayFixture(fixture: NonNullable<ReturnType<typeof findFixture>>, notice: RankedSearch["notice"], regions: string[]): RankedSearch {
-  const result = rankedResult("fixture", notice, fixture.plan, fixture.search, undefined, undefined, regions);
+  const result = rankedResult("fixture", notice, fixture.plan, fixture.search, regions);
   if (regions.length) return result;
   return {
     ...result,
@@ -93,27 +96,25 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
     throw new SearchUnavailable(503, "Live search is not configured.");
   }
 
-  const key = inputHash([richBrief, productImageUrl]);
+  const key = inputHash(richBrief);
   let result: RankedSearch;
   try {
     const { plan, search } = await cachedRetrieval(key, async () => {
-      const baseline = brief.plan;
-      const proposed = await planBrief(combineBrief(cleanBriefLead(storyline), visualNotes, answers),
-        Boolean(productImageUrl), baseline.spokenKeywords);
-      let plan = proposed && !brief.isMashup ? anchorPlan(proposed, baseline, briefSubject(subjectBrief)) : baseline;
-      plan = withNicheQueries(plan, brief.concepts[0]);
-      if (richBrief !== storyline) {
-        plan = { ...plan, visualDescription: [plan.visualDescription, visualNotes?.join(", "), answers?.join(", ")]
-          .filter(Boolean).join(". ").slice(0, 300) };
-      }
-      return { plan, search: await retrieve(plan, productImageUrl) };
+      const baseline = codeNichePlan(brief.plan, brief.concepts[0], richBrief);
+      const niche = await planNiches(richBrief, baseline) ?? baseline;
+      const plan = { ...brief.plan, niche, visualDescription: niche.visualDescription };
+      return { plan, search: await retrieve(plan) };
     });
-    result = rankedResult("live", null, plan, search, subjectBrief, brief, regions);
-  } catch {
+    result = rankedResult("live", null, plan, search, regions, brief);
+  } catch (error) {
+    console.warn("Oriane search failed:", error instanceof OrianeHttpError ? error.status : error instanceof Error ? error.name : "unknown");
     const fallback = fixtureFallback();
     if (fallback) return fallback;
     throw new SearchUnavailable(502, "Oriane search is temporarily unavailable.");
   }
 
-  return result;
+  if (!process.env.GROQ_API_KEY || !result.creators.length) return result;
+  const evidence = creatorAudienceEvidence(result.creators, audienceScoring.batchSize);
+  const fits = await cachedAudience(inputHash([key, evidence]), () => assessAudience(richBrief, evidence));
+  return fits ? { ...result, scoring: "hybrid", creators: incorporateAudienceFits(result.creators, fits) } : result;
 }

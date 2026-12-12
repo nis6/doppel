@@ -1,5 +1,5 @@
 import type { Platform, SearchPlan } from "../oriane/types.ts";
-import type { scoringConfig } from "./config.ts";
+import type { audienceScoring, scoringConfig } from "./config.ts";
 
 export type ScoreComponent = keyof typeof scoringConfig.weights;
 
@@ -13,6 +13,9 @@ export interface ScoreBreakdown {
 }
 
 export type ScoreWeights = Record<ScoreComponent, number> & { productMention?: number };
+export type AudienceScoreComponent = keyof typeof audienceScoring.weights;
+export type AudienceMetrics = Record<Exclude<AudienceScoreComponent, "audienceFit">, number> & { audienceFit: number | null };
+export interface AudienceFit { handle: string; nicheFit_0_to_10: number; reason: string }
 
 export interface ProofVideo {
   id: string;
@@ -31,9 +34,10 @@ export interface ProofVideo {
 }
 
 export interface RankedAccount {
-  matchType: "full" | "partial";
+  matchType: "full" | "partial" | "product" | "niche";
   matchedConcepts: string[];
   categoryMatch?: { productMention: boolean; reason: string };
+  audienceScore?: { breakdown: AudienceMetrics; weights: Record<AudienceScoreComponent, number>; subSearches: string[]; reason: string };
   id: string;
   handle: string;
   displayName: string | null;

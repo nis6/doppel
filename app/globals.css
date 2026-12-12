@@ -149,6 +149,10 @@ h1, h2, h3, h4 { font-family: var(--font-display); }
 .identity h3 { font: 590 clamp(1.3rem, 3vw, 1.75rem)/1.1 var(--font-display); letter-spacing: -.04em; overflow-wrap: anywhere; }
 .identity-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin-top: var(--space-1); font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
 .platform { background: var(--olive-pale); border-radius: var(--radius-pill); color: var(--olive-deep); font-weight: 650; padding: .06rem .45rem; }
+.product-match { background: #ffe0d5; color: #813b2a; }
+.niche-match { background: #d8f3eb; color: #215c50; }
+.audience-card .score-value { font-family: var(--font-body); }
+.scout-drawer .audience-card .score-row { grid-template-columns: minmax(6rem, 1fr) minmax(1rem, 1fr) 2rem; }
 .match-score { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: .5rem; text-align: right; color: var(--olive-deep); }
 .match-score > :not(svg) { grid-column: 2; justify-self: end; }
 .match-mascot { width: 3.6rem; grid-row: 1 / 3; animation: match-pop .55s var(--ease) both; }
