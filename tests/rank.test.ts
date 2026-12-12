@@ -1,11 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fixture from "../fixtures/dubai-chocolate.json" with { type: "json" };
-import { applyWeights, incorporateStyle, rankAccounts, shortlistStyleEvidence } from "../lib/engine/rank.ts";
+import { applyWeights, incorporateAudienceFits, incorporateStyle, rankAccounts, rankAudienceAccounts, shortlistStyleEvidence } from "../lib/engine/rank.ts";
 import { buildSearch } from "../lib/oriane/query.ts";
 import type { SearchFixture } from "../lib/oriane/types.ts";
 
 const { plan, search } = fixture as SearchFixture;
+
+test("unassessed candidates do not leapfrog the assessed shortlist on fallback scores", () => {
+  const candidates = rankAudienceAccounts(Array.from({ length: 16 }, (_, index) => ({
+    ...search.data.results[0], id: String(index), profileHandle: `creator${index}`, matchedQueries: ["product"],
+  })), search.metadata.timestamp);
+  const assessed = candidates.slice(0, 15);
+  const ranked = incorporateAudienceFits(candidates, assessed.map(({ id }) =>
+    ({ handle: id, nicheFit_0_to_10: 1, reason: "Weak audience fit." })));
+  assert.equal(ranked[15].id, candidates[15].id);
+  assert.ok(ranked.slice(0, 15).every(({ scoreMode }) => scoreMode === "hybrid"));
+  assert.equal(ranked[15].audienceScore?.breakdown.audienceFit, null);
+});
 
 test("ranks real account evidence with complete, renormalized code-only scores", () => {
   const ranked = rankAccounts(search.data.results, search.metadata.timestamp);

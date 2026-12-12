@@ -193,7 +193,8 @@ function applyAudienceWeights(metrics: AudienceMetrics) {
 }
 
 function compareAudience(a: RankedAccount, b: RankedAccount) {
-  return b.score - a.score || a.id.localeCompare(b.id, "en");
+  return Number(b.scoreMode === "hybrid") - Number(a.scoreMode === "hybrid")
+    || b.score - a.score || a.id.localeCompare(b.id, "en");
 }
 
 export function rankAudienceAccounts(results: OrianeContent[], asOf: number) {
