@@ -74,7 +74,9 @@ export function codeNichePlan(baseline: SearchPlan, subject: string, brief: stri
   const establishedNames = namesDubaiChocolate(brief) ? ["Dubai chocolate"] : [];
   const productKeywords = productCategory(head)?.queries ?? baseline.spokenKeywords.filter((term) =>
     ` ${topicWords(term).join(" ")} `.includes(normalizedHead));
-  const productTerms = [...new Set([head, ...additionalHeads, ...establishedNames, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
+  const heads = [head, ...additionalHeads];
+  const variants = heads.map(joinProductWords).filter((term, index) => term !== heads[index]);
+  const productTerms = [...new Set([...heads, ...establishedNames, ...variants, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
     `${head} review`].map((term) => term.slice(0, 66)))].slice(0, 4);
   return {
     productTerms, nicheTerms, nicheHashtags,
@@ -109,14 +111,19 @@ export function cleanBriefLead(text: string) {
   return text.trimStart().replace(/^(?:imy|i\s+my)\s+/i, "");
 }
 
-const joinedProducts: Record<string, string> = {
+const joinedProducts = {
   handsoap: "hand soap", bodywash: "body wash", facewash: "face wash",
   lipgloss: "lip gloss", haircare: "hair care", skincare: "skin care",
-};
+} as const;
 
 export function normalizeProductWords(text: string) {
   return text.replace(/\b(?:handsoap|bodywash|facewash|lipgloss|haircare|skincare)\b/gi,
-    (word) => joinedProducts[word.toLowerCase()]);
+    (word) => joinedProducts[word.toLowerCase() as keyof typeof joinedProducts]);
+}
+
+function joinProductWords(term: string) {
+  return Object.entries(joinedProducts).reduce((phrase, [joined, split]) =>
+    phrase.replace(new RegExp(`\\b${split}\\b`, "gi"), joined), term);
 }
 
 export function productCategory(subject: string) {

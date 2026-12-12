@@ -184,3 +184,17 @@ test("normalizes common joined products and retrieves self-care niches for hand 
   assert.equal(plan.productTerms[0], "hand soap");
   assert.ok(plan.nicheTerms.includes("self care") && plan.nicheTerms.includes("home reset"));
 });
+
+test("product queries keep joined and split spellings after normalizing the brief", () => {
+  for (const [joined, split] of [["bodywash", "body wash"], ["handsoap", "hand soap"], ["lipgloss", "lip gloss"]]) {
+    const storyline = normalizeProductWords(`Launching my ${joined} brand`);
+    const brief = analyzeBrief(storyline);
+    const plan = codeNichePlan(brief.plan, brief.productHead, storyline);
+    const { filters } = buildNicheSearch(plan, brief.plan.followerRange).body.queries[0].queries[0];
+    for (const matcher of [filters.caption, filters.transcript]) {
+      assert.ok(matcher!.includesExactly.values.includes(split));
+      assert.ok(matcher!.includesExactly.values.includes(joined));
+    }
+    assert.equal(filters.hashtags!.exactMatch.values.filter((tag) => tag === joined).length, 1);
+  }
+});

@@ -5,7 +5,7 @@ export const nicheSearchNames = ["product", "niche_spoken", "niche_caption"] as 
 export function buildNicheSearch(plan: NichePlan, followerRange: SearchPlan["followerRange"]) {
   const phrases = (values: string[]) => ({ includesExactly: { values } });
   const product = phrases(plan.productTerms);
-  const productTags = plan.productTerms.map((term) => term.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+  const productTags = [...new Set(plan.productTerms.map((term) => term.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")))];
   const queries = [
     { name: "product", operator: "or", filters: { transcript: product, caption: product, hashtags: { exactMatch: { values: productTags } } } },
     { name: "niche_spoken", operator: "and", filters: { transcript: phrases(plan.nicheTerms) } },
