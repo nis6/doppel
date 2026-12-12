@@ -107,6 +107,7 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
 
   const key = inputHash(richBrief);
   let result: RankedSearch;
+  let clips: OrianeSearchResponse["data"]["results"];
   try {
     const { plan, search } = await cachedRetrieval(key, async () => {
       const baseline = codeNichePlan(brief.plan, brief.productHead, planningBrief, brief.additionalProductHeads);
@@ -115,6 +116,7 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
       return { plan, search: await retrieve(plan) };
     });
     result = rankedResult("live", null, plan, search, regions, brief);
+    clips = search.data.results;
   } catch (error) {
     console.warn("Oriane search failed:", error instanceof OrianeHttpError ? error.status : error instanceof Error ? error.name : "unknown");
     const fallback = fixtureFallback();
@@ -125,5 +127,5 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
   if (!process.env.GROQ_API_KEY || !result.creators.length) return result;
   const evidence = creatorAudienceEvidence(result.creators, audienceScoring.batchSize);
   const fits = await cachedAudience(inputHash([key, evidence]), () => assessAudience(richBrief, evidence));
-  return fits ? { ...result, scoring: "hybrid", creators: incorporateAudienceFits(result.creators, fits) } : result;
+  return fits ? { ...result, scoring: "hybrid", creators: incorporateAudienceFits(result.creators, fits, regions, clips) } : result;
 }

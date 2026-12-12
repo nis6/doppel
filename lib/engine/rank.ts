@@ -3,6 +3,7 @@ import { audienceScoring, scoringConfig } from "./config.ts";
 import { nicheSearchNames } from "../oriane/query.ts";
 import { briefEvidence, isOfficialAccount } from "./creator-evidence.ts";
 import { matchBrief, type analyzeBrief } from "./brief-match.ts";
+import { isLocal } from "./regions.ts";
 import type {
   AudienceFit, AudienceMetrics, AudienceScoreComponent, ProofVideo, RankedAccount, ScoreBreakdown, ScoreComponent, ScoreWeights, StyleEvidence, StyleFit,
 } from "./types.ts";
@@ -223,9 +224,9 @@ export function rankAudienceAccounts(results: OrianeContent[], asOf: number) {
   }).sort(compareAudience);
 }
 
-export function incorporateAudienceFits(accounts: RankedAccount[], fits: AudienceFit[]) {
+export function incorporateAudienceFits(accounts: RankedAccount[], fits: AudienceFit[], regions: string[] = [], clips: OrianeContent[] = []) {
   const byId = new Map(fits.map((fit) => [fit.handle, fit]));
-  return accounts.map((account): RankedAccount => {
+  const ranked = accounts.map((account): RankedAccount => {
     const fit = byId.get(account.id);
     if (!account.audienceScore || !fit) return account;
     const breakdown = { ...account.audienceScore.breakdown, audienceFit: round(fit.nicheFit_0_to_10 * 10) };
@@ -233,6 +234,16 @@ export function incorporateAudienceFits(accounts: RankedAccount[], fits: Audienc
     return { ...account, score, scoreMode: "hybrid",
       audienceScore: { ...account.audienceScore, breakdown, weights, reason: fit.reason } };
   }).sort(compareAudience);
+  if (!regions.length) return ranked;
+  const countries = new Map<string, (string | null)[]>();
+  for (const clip of clips) {
+    const id = identity(clip);
+    const codes = countries.get(id) ?? [];
+    codes.push(clip.locationCountryCode);
+    countries.set(id, codes);
+  }
+  return ranked.sort((a, b) => Number(isLocal(regions, b.bio, countries.get(b.id) ?? []))
+    - Number(isLocal(regions, a.bio, countries.get(a.id) ?? [])));
 }
 
 export function incorporateStyle(accounts: RankedAccount[], fits: StyleFit[]) {

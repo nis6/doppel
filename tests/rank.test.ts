@@ -7,6 +7,20 @@ import type { SearchFixture } from "../lib/oriane/types.ts";
 
 const { plan, search } = fixture as SearchFixture;
 
+test("audience scores keep UAE clip and bio evidence ahead of higher-scoring unknowns", () => {
+  const clips = [
+    { id: "clip", profileBio: null, locationCountryCode: "AE" },
+    { id: "bio", profileBio: "Dubai creator", locationCountryCode: null },
+    { id: "unknown", profileBio: null, locationCountryCode: null },
+  ].map((clip) => ({ ...search.data.results[0], ...clip, profileHandle: clip.id, matchedQueries: ["product"] }));
+  const candidates = rankAudienceAccounts(clips, search.metadata.timestamp);
+  const fits = candidates.map(({ id, handle }) => ({
+    handle: id, nicheFit_0_to_10: handle === "unknown" ? 10 : handle === "bio" ? 5 : 1, reason: "Relevant routines.",
+  }));
+  assert.deepEqual(incorporateAudienceFits(candidates, fits).map(({ handle }) => handle), ["unknown", "bio", "clip"]);
+  assert.deepEqual(incorporateAudienceFits(candidates, fits, ["AE"], clips).map(({ handle }) => handle), ["bio", "clip", "unknown"]);
+});
+
 test("unassessed candidates do not leapfrog the assessed shortlist on fallback scores", () => {
   const candidates = rankAudienceAccounts(Array.from({ length: 16 }, (_, index) => ({
     ...search.data.results[0], id: String(index), profileHandle: `creator${index}`, matchedQueries: ["product"],
