@@ -35,6 +35,20 @@ test("Dubai as a launch city is not a product alias, even when suggested by Groq
   }
 });
 
+test("Dubai chocolate as an audience interest does not earn product credit", () => {
+  for (const storyline of ["lip gloss for fans of Dubai chocolate", "lip gloss for Dubai chocolate lovers"]) {
+    const brief = analyzeBrief(storyline);
+    const fallback = codeNichePlan(brief.plan, brief.productHead, storyline);
+    const refined = { ...fallback, productTerms: ["lip gloss", "Dubai chocolate", "dubaichocolate"] };
+    for (const plan of [fallback, mergeNichePlans(fallback, refined, brief.productHead, brief.productModifiers)]) {
+      const { filters } = buildNicheSearch(plan, brief.plan.followerRange).body.queries[0].queries[0];
+      assert.ok(plan.productTerms.includes("lip gloss"));
+      assert.ok(!filters.caption!.includesExactly.values.some((term) => /dubai/i.test(term)));
+      assert.ok(!filters.hashtags!.exactMatch.values.includes("dubaichocolate"));
+    }
+  }
+});
+
 test("requires complete concept phrases and puts supported mash-up matches first", () => {
   const storyline = "luxury dog perfume that smells like pizza";
   const brief = analyzeBrief(storyline);

@@ -55,9 +55,10 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
 const scentModifier = /^(.+?)[-\s](?:scented|flavou?red)\s+/i;
 const dubaiChocolate = /\bdubai[\s-]*chocolate\b/i;
 
-function namesDubaiChocolate(brief: string) {
-  return dubaiChocolate.test(brief)
-    || (/\bpistachio[- ]kataifi chocolate bar\b/i.test(brief) && /\bin Dubai\b/i.test(brief));
+function namesDubaiChocolate(heads: string[], brief: string) {
+  return heads.some((head) => dubaiChocolate.test(head))
+    || (heads.some((head) => /^pistachio[- ]kataifi chocolate bar$/i.test(head))
+      && /\bpistachio[- ]kataifi chocolate bar in Dubai\b/i.test(brief.split("\n", 1)[0]));
 }
 
 export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string, additionalHeads: string[] = []): NichePlan {
@@ -71,10 +72,10 @@ export function codeNichePlan(baseline: SearchPlan, subject: string, brief: stri
   const nicheHashtags = [...new Set([...nicheTerms, ...(selfCare ? ["grwm", "clean girl aesthetic"] : niche.evidence)]
     .map((term) => term.replace(/[^a-z0-9]/gi, "").toLowerCase()))].slice(0, 8);
   const normalizedHead = ` ${topicWords(head).join(" ")} `;
-  const establishedNames = namesDubaiChocolate(brief) ? ["Dubai chocolate"] : [];
+  const heads = [head, ...additionalHeads];
+  const establishedNames = namesDubaiChocolate(heads, brief) ? ["Dubai chocolate"] : [];
   const productKeywords = productCategory(head)?.queries ?? baseline.spokenKeywords.filter((term) =>
     ` ${topicWords(term).join(" ")} `.includes(normalizedHead));
-  const heads = [head, ...additionalHeads];
   const variants = heads.map(joinProductWords).filter((term, index) => term !== heads[index]);
   const productTerms = [...new Set([...heads, ...establishedNames, ...variants, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
     `${head} review`].map((term) => term.slice(0, 66)))].slice(0, 4);
