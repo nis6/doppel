@@ -1,48 +1,77 @@
 # Doppel
 
-Turn a brand storyline into a ranked shortlist grounded in real Oriane videos. Open **See the match** to review all matching clips and **Draft an introduction** to write, edit, and copy an outreach message that cites one. Doppel does not send messages.
+**Let's find your brand's content twin.**
 
-## Run without keys
+Doppel is a creator scout for brands that want a shortlist they can actually use. Start at `/scout` with a launch brief and, optionally, a product photo or short clip. Answer Doppel’s follow-up nudges or skip them. Visual uploads can inform the search through visual cues; you can add those cues manually without a model key.
 
-Use Node 22.18 or later:
+Live search uses Oriane to find videos across TikTok, Instagram, and YouTube. Doppel ranks creator accounts and shows the breakdown: **Style fit, Relevance, Performance, Consistency, and Recency**. Open **View clips** for creator details and the real videos behind a match, or **Draft DM** to edit and copy a message citing one of those clips. Doppel never sends the message. When there’s a full match with proof, you can build a campaign pack with creative angles and cited clips. The region picker filters by clip country, not where the creator lives; clips without a country tag only appear under **Anywhere**.
+
+Social metrics, dates, and clip metadata come from Oriane (live or saved). Missing metrics aren’t invented. Doppel computes the overall score in code; when an evidence-based Groq style assessment is available it contributes to Style fit. Otherwise the remaining dimensions are reweighted and the score is labeled **Code-only score**.
+
+## Run locally
+
+Use **Node.js 22.18 or later**.
 
 ```sh
 npm ci
-USE_FIXTURES=true npm run dev
+cp .env.example .env.local
+npm run dev
 ```
 
-The saved demo brief is:
+Open [localhost:3000](http://localhost:3000), then click **Start my brief**. For a keyless demo, leave the defaults in place and select **Use example brief**, then **Find my content twins**.
 
-> Launch a pistachio-kataifi chocolate bar in Dubai with food creators who make craveable chocolate break and taste-test videos.
+| Environment variable | What it does |
+| --- | --- |
+| `USE_FIXTURES` | Defaults to `true` in `.env.example`: replay saved searches without calling Oriane. Set it to `false` for live search. |
+| `ORIANE_API_KEY` | Required for live Oriane retrieval. Not needed for saved searches. |
+| `GROQ_API_KEY` | Optional. In live mode it enables model-assisted features such as search planning, style assessment, and outreach. Without it, Doppel uses code-based planning and template fallbacks. |
+| `LLM_MODEL` | Text model override: `openai/gpt-oss-120b` is the default; set `openai/gpt-oss-20b` to use the smaller model. |
 
-Select **Use example brief** and **Find my content twins**. Fixture mode never calls Oriane or Groq. It replays the matching Oriane snapshot, ten Groq style assessments, and one saved outreach draft. Other briefs and product images return an empty result instead of unrelated evidence. See [the fixture schema](fixtures/README.md).
+Keep keys in your local, gitignored `.env.local`. Leave `ENABLE_FIXTURE_GROQ` unset for a keyless demo; setting it to `true` with a Groq key enables live visual-cue and follow-up generation in fixture mode.
 
-## API routes
+## Six saved searches
 
-All routes are JSON `POST` requests. The base input is `{ storyline: string, productImageUrl?: string }`; an image, if provided in live mode, must be a public HTTPS URL supported by Oriane.
+Fixture mode matches product terms in the brief and its added context, not exact sentences. These counts are creator accounts **before** a region filter. Unmatched briefs show clickable saved examples rather than unrelated creators. Only the Dubai snapshot has stored clip locations; the other replays are available under **Anywhere**.
 
-| Route | Additional body fields | Successful response |
-| --- | --- | --- |
-| `/api/search` | None | `{ source, notice, plan, creators, scoring, asOf }`. Sorted highest-first; creator rows include `id`, profile fields, `score`, `scoreMode`, `scoreBreakdown`, `appliedWeights`, optional style reason (nullable), and all matching `proofVideos` from this search. The shortlist previews up to three per creator. |
-| `/api/score` | None | Same ranked contract as search, backed by the same pipeline and cache. It does not accept client-supplied metrics or evidence. |
-| `/api/campaign` | `creatorId`, optional `proofVideoId`, optional `kind: "outreach"` | `{ draft, mode, proof: { id, url } }`, with mode `groq`, `fixture`, or `template`. Omit the proof ID to use the first proof video. This drafts a message; it does not send it or build a campaign pack. |
+| Saved brief | Matching terms | Accounts |
+| --- | --- | ---: |
+| Launch a pistachio-kataifi chocolate bar in Dubai with food creators who make craveable chocolate break and taste-test videos. | Dubai, chocolate, pistachio, kataifi | 35 |
+| I am launching a quirky pickle brand | Pickle or pickles | 35 |
+| glow-in-the-dark kombucha for goth cats | Kombucha | 34 partial |
+| luxury dog perfume that smells like pizza | Dog or pet terms paired with perfume, fragrance, cologne, or scent | 22 partial |
+| a sentient sourdough starter subscription for lonely millennials | Sourdough | 19 partial |
+| spicy mango hot sauce lip gloss | Lip gloss | 36 partial |
 
-Read [the response types](lib/engine/types.ts). Proof metrics can be null; do not substitute invented numbers. `id` identifies a platform account (for example, `tiktok:handle`); proof video IDs are Oriane content IDs. Blank or invalid input returns 400, an unavailable creator or proof returns 404, and live errors without a matching fixture return 502 or 503. An empty fixture result is 200 with `notice: "fixture-no-match"`; a saved brief used after a live failure has `notice: "fixture-live-fallback"`.
+## API
 
-The browser-facing [shortlist client](lib/shortlist-client.ts) exposes `searchShortlist`, `scoreShortlist`, and `requestOutreach`. Each accepts an optional `AbortSignal` and reports non-2xx responses as `ShortlistApiError`. Search already includes the score; call it once when submitting a brief, rather than following it with a second request to score.
+All routes accept JSON via `POST`. Search and scoring accept a storyline, optional visual cues, follow-up answers, and country codes. API callers can also supply a public HTTPS `productImageUrl` for live visual retrieval.
 
-## Live data and scoring
+| Route | Purpose |
+| --- | --- |
+| `/api/brief-follow-up` | Suggest focused questions for the brief. |
+| `/api/visual-context` | Convert uploaded image or clip frames into editable cues when vision is enabled. |
+| `/api/search` | Retrieve and rank creator accounts with supporting clips and score breakdowns. |
+| `/api/score` | Return the same ranked response as search. |
+| `/api/campaign` | Draft outreach for a shortlisted creator citing a real clip. |
+| `/api/campaign-pack` | Build a campaign concept and angles around shortlisted creators with proof. |
 
-Set `USE_FIXTURES=false` and provide `ORIANE_API_KEY` and, optionally, `GROQ_API_KEY` as server-side environment variables. No calls or secrets are sent through the browser. Groq uses `openai/gpt-oss-120b` by default and falls back to `openai/gpt-oss-20b`; set `LLM_MODEL=openai/gpt-oss-20b` to use that model directly. Groq generates a validated search plan and scores style once for up to ten candidates in one batch. If it isn't available, keywords are selected deterministically and the app uses code-only scores. No model generates view counts, follower counts or dates.
-
-Oriane turns the image or text description into a visual asset, then runs a default-projection search with follower bounds and OR-ed visual, transcript and caption/hashtag queries. Live results and validated style fits are cached for fifteen minutes in each running process. Configurable [weights](lib/engine/config.ts) combine style fit, named retrieval matches and Oriane result order (numeric relevance isn't in the default projection), median views per follower as a cohort percentile, matching video count capped at five, and 90-day recency decay. Rows with no style fit renormalize the other weights and are labeled `code-only`.
-
-## Verification
+## Checks
 
 ```sh
 npm test
-USE_FIXTURES=true npm run build
-USE_FIXTURES=true npm run start
-# From another terminal:
-npm run test:routes
+npm run lint
+npm run typecheck
+npm run build
 ```
+
+With the keyless fixture app running on port 3000 in another terminal:
+
+```sh
+npm run test:routes
+npx playwright install chromium
+TEST_BASE_URL=http://localhost:3000 npm run test:browser
+```
+
+**Stack:** Next.js App Router, React, TypeScript, CSS, Zod, and Playwright.
+
+**Credits:** [Oriane](https://oriane.xyz/) for creator and video data, [Groq](https://groq.com/) for optional model assistance, and [Microillustrations](https://microillustrations.com/) for the Viewfinder mascot artwork.
