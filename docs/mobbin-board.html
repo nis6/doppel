@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creator Scout — UI direction board</title>
+<style>
+:root{--ink:#24231e;--muted:#56554a;--paper:#f8f6ef;--line:#d9d5c8;--acid:#def17b;--label:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit;text-underline-offset:.22em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #7255cf;outline-offset:4px}
+.wrap{width:min(1250px,calc(100% - 72px));margin-inline:auto}
+.mast{font:700 11px/1.5 var(--label);letter-spacing:.14em;text-transform:uppercase;border-bottom:1px solid var(--line);padding:20px 0}
+.mast .wrap,.footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.mark{color:#51601a}
+.hero{padding:clamp(36px,7vw,90px) 0 35px;display:grid;grid-template-columns:1fr 230px;gap:22px;align-items:end}
+.kicker,.tag,.eyebrow,figcaption small{font:700 11px/1.45 var(--label);letter-spacing:.13em;text-transform:uppercase}
+.kicker{display:inline-block;background:var(--acid);padding:6px 10px}
+h1,h2,h3,p{margin:0}
+h1{font:400 clamp(2.9rem,7vw,6.45rem)/.93 Georgia,serif;letter-spacing:-.074em;margin:19px 0 23px}
+h1 em{color:#51601a;font-weight:400}
+.deck{max-width:60ch;color:var(--muted);font-size:clamp(1rem,1.8vw,1.22rem)}
+.hero-aside{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:13px}
+.hero-aside strong{display:block;color:var(--ink);margin-bottom:5px}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 22px;border-bottom:1px solid var(--line)}
+nav a{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;text-decoration:none}
+nav a:hover{background:white}
+.section{padding:42px 0;border-bottom:1px solid var(--line);scroll-margin-top:12px}
+.heading{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:end;margin-bottom:19px}
+.heading h2{font:400 clamp(1.9rem,4vw,3.1rem)/1.04 Georgia,serif;letter-spacing:-.044em}
+.heading .eyebrow{color:#51601a;margin-bottom:5px;display:block}
+.heading p{color:var(--muted);font-size:14px;max-width:49ch}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.concept,.ref{overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#fffdf7;min-width:0}
+.concept{display:flex;flex-direction:column}
+.concept header{padding:17px 18px 12px}
+.concept header p{font-size:13px;color:var(--muted)}
+.concept h3{font:400 31px/1.15 Georgia,serif;letter-spacing:-.055em;margin:6px 0}
+.tag{color:#50564a;letter-spacing:.08em}
+.mock{height:162px;padding:12px;margin:0 12px;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;gap:9px;background:var(--bg);color:var(--foreground)}
+.mock .mast-mini{display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border);font:700 8px/1.2 var(--label);letter-spacing:.12em;text-transform:uppercase}
+.mock .letter{font-weight:700;letter-spacing:-.035em}
+.mock .tile{background:var(--accent);border-radius:3px}
+.mock .tile:nth-child(2){opacity:.66}
+.mock .tile:nth-child(3){opacity:.4}
+.mock .clipline{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.mock .bars{display:grid;gap:5px}
+.mock .bars i{display:block;width:var(--w,100%);height:3px;border-radius:2px;background:var(--accent)}
+.field{--bg:#f3ecdd;--foreground:#21251c;--accent:#6c813a;--border:#b9b5a3}
+.field .letter{font:400 24px/1 Georgia,serif;letter-spacing:-.05em}
+.field .mockrow{display:grid;grid-template-columns:1.05fr 1fr;gap:8px;border:1px solid var(--border);padding:7px;font:9px/1.2 system-ui}
+.field .clipline{height:43px}
+.field .bars{margin-top:6px}
+.signal{--bg:#e9efff;--foreground:#182643;--accent:#304ed9;--border:#a3add0}
+.signal .letters{font-size:15px}
+.signal .mockrow{display:grid;grid-template-columns:1.05fr 1fr;gap:8px}
+.signal .list{display:grid;gap:2px}
+.signal .list div{border-bottom:1px solid var(--border);padding:5px 0;font:8px/1.2 var(--label)}
+.signal .list div:first-child{background:#d8e1ff}
+.signal .inspect{background:white;padding:6px;display:grid;gap:6px;font-size:8px}
+.signal .clipline{height:16px}
+.reel{--bg:#211c24;--foreground:#f6edf6;--accent:#e9947c;--border:#75606c}
+.reel .letter{font-size:19px}
+.reel .clipline{height:61px}
+.reel .tile{display:grid;place-items:center;font-size:11px;color:#211c24}
+.reel .reelscore{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;font:700 8px/1 var(--label)}
+.details{display:grid;gap:9px;padding:13px 18px 17px;margin:0;font-size:13px;color:var(--muted);flex:1}
+.details b{color:var(--ink)}
+.swatches{display:flex;gap:4px;align-items:center}
+.swatches i{height:13px;width:20px;border:1px solid #7777;border-radius:2px}
+.refs figure{margin:0}
+.thumb{display:block;background:#eeeae0;border-bottom:1px solid var(--line)}
+.thumb img{display:block;width:100%;height:auto;aspect-ratio:1.56;object-fit:contain}
+figcaption{padding:12px 14px 14px}
+figcaption small{display:block;color:#51601a;letter-spacing:.06em}
+figcaption h3{font-size:17px;line-height:1.3;margin:3px 0}
+figcaption p{color:var(--muted);font-size:13px;line-height:1.48}
+.footer{padding:18px 0 32px;color:var(--muted);font-size:12px}
+@media(max-width:850px){.wrap{width:calc(100% - 36px)}.grid.concepts{grid-template-columns:1fr}.hero{grid-template-columns:1fr}.hero-aside{max-width:55ch}.concept{display:grid;grid-template-columns:1fr 1.1fr}.concept header{grid-column:1/-1}.mock{margin:0 0 12px 12px}.details{padding-top:0}}
+@media(max-width:610px){.grid.refs,.heading,.concept{display:grid;grid-template-columns:1fr}.heading{gap:6px}.section{padding:28px 0}.mock{margin:0 12px 11px}.details{padding-top:2px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+<body>
+<header class="mast"><div class="wrap"><span>Creator Scout / Design exploration</span><span class="mark">Discussion board · 01</span></div></header>
+<main class="wrap">
+<div class="hero">
+  <div><span class="kicker">Mobbin reference study</span><h1>What should a great<br><em>shortlist feel like?</em></h1><p class="deck">One campaign story goes in. A ranked list of real creators comes out. The UI should help a brand team see <em>why</em> a creator fits and check the videos that back it up.</p></div>
+  <div class="hero-aside"><strong>Decision for this round</strong>What should your eye go to first: the recommendation, the score, or the clips? No design system or implementation decision yet.</div>
+</div>
+<nav aria-label="On this board">
+  <a href="#directions">Three directions</a><a href="#brief">Brief input</a><a href="#rank">Ranked shortlist</a><a href="#score">Score breakdown</a><a href="#proof">Proof videos</a><a href="#visual">Visual direction</a>
+</nav>
+<section class="section" id="directions">
+  <div class="heading"><div><span class="eyebrow">Three ways in</span><h2>Pick a starting point</h2></div><p>Same real creators, evidence and scoring rules. These schematic layouts only change what you notice first. They contain no creator or performance data.</p></div>
+  <div class="grid concepts">
+    <article class="concept">
+      <header><span class="tag">01 / Recommendation-first · suggested</span><h3>Field Notes</h3><p>Warm, editorial, like a scout’s annotated notebook.</p></header>
+      <div class="mock field" role="img" aria-label="Wireframe showing one editorial creator card with fit rationale and score bars beside three video thumbnails">
+        <div aria-hidden="true" class="mast-mini"><span>Scouting notebook</span><span>Campaign brief</span></div>
+        <div aria-hidden="true" class="letter">The shortlist.</div>
+        <div aria-hidden="true" class="mockrow"><div><b>Rank / Creator / Fit</b><br>Why this creator fits<div class="bars"><i></i><i style="--w:76%"></i><i style="--w:88%"></i><i style="--w:56%"></i><i style="--w:66%"></i></div></div><div><b>Proof clips</b><div class="clipline"><i class="tile"></i><i class="tile"></i><i class="tile"></i></div></div></div>
+      </div>
+      <div class="details"><div><b>Type:</b> Fraunces headlines + Inter UI.</div>
+        <div class="swatches"><i style="background:#f3ecdd"></i><i style="background:#21251c"></i><i style="background:#6c813a"></i><span>Paper / ink / olive</span></div>
+        <div><b>Shortlist:</b> One full-width card per rank; rationale and five score rows beside two or three proof clips. Stack them on narrow screens.</div>
+        <div><b>Trade-off:</b> Easiest to present, but fewer creators fit above the fold.</div>
+        <div><b>References:</b> <a href="#ref-12">The New Yorker</a>, <a href="#ref-17">Steep</a>, <a href="#ref-25">MasterClass</a>.</div>
+      </div>
+    </article>
+    <article class="concept">
+      <header><span class="tag">02 / Score-first</span><h3>Signal Desk</h3><p>Calm, exacting, built for side-by-side comparison.</p></header>
+      <div class="mock signal" role="img" aria-label="Wireframe showing a compact ranked list and a selected creator inspection panel">
+        <div aria-hidden="true" class="mast-mini"><span>Campaign workspace</span><span>Brief → rank</span></div>
+        <div aria-hidden="true" class="letter">Ranked shortlist</div>
+        <div aria-hidden="true" class="mockrow"><div class="list"><div>Rank · Creator · Score</div><div>Rank · Creator · Score</div><div>Rank · Creator · Score</div><div>Rank · Creator · Score</div></div><div class="inspect"><b>Selected: score breakdown</b><div class="bars"><i></i><i style="--w:68%"></i><i style="--w:75%"></i><i style="--w:55%"></i><i style="--w:85%"></i></div><div class="clipline"><i class="tile"></i><i class="tile"></i><i class="tile"></i></div></div></div>
+      </div>
+      <div class="details"><div><b>Type:</b> IBM Plex Sans UI + IBM Plex Mono scores.</div>
+        <div class="swatches"><i style="background:#e9efff"></i><i style="background:#182643"></i><i style="background:#304ed9"></i><span>Ice / navy / cobalt</span></div>
+        <div><b>Shortlist:</b> Compact ranked rows on the left, open score breakdown and proof on the right. Turn the inspector into an inline expanded row on narrow screens.</div>
+        <div><b>Trade-off:</b> Fastest to compare, but you see proof for only one creator at a time.</div>
+        <div><b>References:</b> <a href="#ref-10">Attio</a>, <a href="#ref-16">Workable</a>, <a href="#ref-28">Linear</a>.</div>
+      </div>
+    </article>
+    <article class="concept">
+      <header><span class="tag">03 / Proof-first</span><h3>Proof Reel</h3><p>Cinematic and tactile; the clips do the talking.</p></header>
+      <div class="mock reel" role="img" aria-label="Wireframe showing a ranked creator header above a dominant video strip and a compact score breakdown">
+        <div aria-hidden="true" class="mast-mini"><span>Proof reel</span><span>Rank · Creator · Fit</span></div>
+        <div aria-hidden="true" class="letter">See the fit.</div>
+        <div aria-hidden="true" class="clipline"><i class="tile">▶</i><i class="tile">▶</i><i class="tile">▶</i></div>
+        <div aria-hidden="true" class="reelscore"><b>Score breakdown</b><div class="bars"><i></i><i style="--w:82%"></i><i style="--w:67%"></i><i style="--w:72%"></i><i style="--w:90%"></i></div></div>
+      </div>
+      <div class="details"><div><b>Type:</b> Space Grotesk headlines + Inter UI.</div>
+        <div class="swatches"><i style="background:#211c24"></i><i style="background:#f6edf6"></i><i style="background:#e9947c"></i><span>Plum-black / mist / coral</span></div>
+        <div><b>Shortlist:</b> Ranked bands with a large portrait-video strip, views and dates below each clip, then a compact five-part score below.</div>
+        <div><b>Trade-off:</b> Strongest when the real thumbnails are good; weak images will be more noticeable.</div>
+        <div><b>References:</b> <a href="#ref-26">TikTok</a>, <a href="#ref-25">MasterClass</a>, <a href="#ref-27">Cosmos</a>.</div>
+      </div>
+    </article>
+  </div>
+</section>
+<!-- REFERENCE_SECTIONS -->
+<section class="section" aria-labelledby="demo-reality">
+  <div class="heading"><div><span class="eyebrow">Design against real data</span><h2 id="demo-reality">The demo brief</h2></div><p>Launch a pistachio-kataifi chocolate bar in Dubai with food creators who make craveable chocolate break and taste-test videos.</p></div>
+  <p class="deck">The Oriane snapshot has 36 videos across 27 platform-specific accounts. A one-clip card needs to look intentional; show more clips only when they exist. Name the matched search signals and label retrieval as an app-computed score, not an Oriane similarity percentage.</p>
+</section>
+</main>
+<footer class="wrap footer"><span>Third-party screens curated by Mobbin and credited at source. Use patterns, not copies.</span><a href="#directions">Back to directions ↑</a></footer>
+</body>
+</html>

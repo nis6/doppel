@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doppel · Brand direction</title>
+<link rel="stylesheet" href="../../app/theme.css">
+<style>
+  @font-face {font-family:Inter;src:url('../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2');font-weight:100 900}
+  * {box-sizing:border-box}
+  body {background:var(--doppel-canvas);color:var(--doppel-ink);font:500 15px/1.45 Inter,system-ui,sans-serif;margin:0}
+  main {max-width:1440px;margin:auto;padding:46px 62px 55px}
+  header {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--doppel-line);padding-bottom:16px}
+  .label {font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:750}
+  .tag {border:1px solid var(--doppel-line);border-radius:99px;padding:5px 12px;color:var(--doppel-muted)}
+  h1,h2,p {margin:0}
+  h1 {font-size:50px;line-height:1.02;letter-spacing:-.06em;font-weight:820;margin:22px 0 8px}
+  h2 {margin:0 0 16px}
+  p {color:var(--doppel-muted)}
+  .pair {display:grid;grid-template-columns:1.32fr 1fr;gap:15px;margin:25px 0}
+  .card {border:1px solid var(--doppel-line);background:var(--doppel-sheet);border-radius:22px;padding:18px 22px}
+  .lock {background:var(--doppel-lilac)}
+  .lock svg {display:block;width:min(410px,100%);height:130px;margin:0 auto}
+  .faces,.poses,.swatches {display:grid;text-align:center;align-items:end;gap:10px}
+  .faces {grid-template-columns:repeat(3,1fr);min-height:129px}
+  .poses {grid-template-columns:repeat(4,1fr)}
+  .swatches {grid-template-columns:repeat(5,1fr)}
+  figure {margin:0}
+  .faces svg,.poses svg {display:block;margin:0 auto 7px}
+  figcaption {font-weight:680}
+  .poses svg {width:160px;height:142px}
+  .poses figure {background:var(--doppel-canvas);border-radius:14px;padding:5px 5px 10px}
+  .palette {margin-top:15px}
+  .swatches span {height:30px;border:1px solid var(--doppel-line);display:block;border-radius:8px;margin-bottom:5px}
+  small {color:var(--doppel-muted);font-weight:500}
+  footer {margin-top:18px;display:flex;justify-content:space-between;gap:12px;color:var(--doppel-muted);font-size:12px}
+  @media (max-width:720px) {main{padding:22px}.pair{grid-template-columns:1fr}.poses{grid-template-columns:repeat(2,1fr)}.poses svg{max-width:100%}.swatches{grid-template-columns:repeat(3,1fr)}h1{font-size:36px}}
+</style>
+<main>
+  <header><span class="label">Doppel / Brand direction</span><span class="label tag">01 · Identity</span></header>
+  <h1>Meet your content twin.</h1>
+  <p>Two halves, one sharp-eyed friend. A split-color speech bubble for the teammate who’s already seen the clip.</p>
+  <div class="pair">
+    <section class="card lock">
+      <h2 class="label">01 / Logo lockup</h2>
+      <svg viewBox="0 0 439 148" role="img" aria-label="Doppel face and rounded wordmark"><use href="doppel-lockup.svg#lockup"/></svg>
+    </section>
+    <section class="card">
+      <h2 class="label">02 / Face mark</h2>
+      <div class="faces">
+        <figure><svg width="88" height="88" viewBox="0 0 160 160" role="img" aria-label="Large face"><use href="doppel-mascot.svg#face"/></svg><figcaption>88 px</figcaption></figure>
+        <figure><svg width="48" height="48" viewBox="0 0 160 160" role="img" aria-label="Medium face"><use href="doppel-mascot.svg#face"/></svg><figcaption>48 px</figcaption></figure>
+        <figure><svg width="24" height="24" viewBox="0 0 160 160" role="img" aria-label="Small face"><use href="doppel-mascot.svg#face"/></svg><figcaption>24 px</figcaption></figure>
+      </div>
+    </section>
+  </div>
+  <section class="card">
+    <h2 class="label">03 / Pose library</h2>
+    <div class="poses">
+      <figure><svg viewBox="0 0 220 206" role="img" aria-label="Idle pose"><use href="doppel-mascot.svg#idle"/></svg><figcaption>Idle <small>· ready to scout</small></figcaption></figure>
+      <figure><svg viewBox="0 0 220 206" role="img" aria-label="Waving pose"><use href="doppel-mascot.svg#wave"/></svg><figcaption>Wave <small>· say hey</small></figcaption></figure>
+      <figure><svg viewBox="0 0 220 206" role="img" aria-label="Typing pose"><use href="doppel-mascot.svg#typing"/></svg><figcaption>Typing <small>· on it</small></figcaption></figure>
+      <figure><svg viewBox="0 0 220 206" role="img" aria-label="Celebrating pose"><use href="doppel-mascot.svg#celebrate"/></svg><figcaption>Celebrate <small>· found your twins</small></figcaption></figure>
+    </div>
+  </section>
+  <section class="card palette">
+    <h2 class="label">04 / Color tokens</h2>
+    <div class="swatches">
+      <figure><span style="background:var(--doppel-canvas)"></span><figcaption>Warm canvas <small>#FBF6F3</small></figcaption></figure>
+      <figure><span style="background:var(--doppel-ink)"></span><figcaption>Plum ink <small>#241737</small></figcaption></figure>
+      <figure><span style="background:var(--doppel-primary)"></span><figcaption>Primary violet <small>#5B32AC</small></figcaption></figure>
+      <figure><span style="background:var(--doppel-lilac)"></span><figcaption>Lilac <small>#E9DDFF</small></figcaption></figure>
+      <figure><span style="background:var(--doppel-signal)"></span><figcaption>Peach <small>#FFB18F</small></figcaption></figure>
+    </div>
+  </section>
+  <footer><span>Original SVG illustration &amp; custom-drawn wordmark</span><span>Pose studies · static for review</span></footer>
+</main>
+</html>

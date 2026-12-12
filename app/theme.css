@@ -1,0 +1,67 @@
+:root {
+  --doppel-canvas: #fbf6f3;
+  --doppel-sheet: #fffdfb;
+  --doppel-ink: #241737;
+  --doppel-muted: #615471;
+  --doppel-primary: #4f3192;
+  --doppel-primary-hover: #412779;
+  --doppel-primary-active: #352063;
+  --doppel-lilac: #e9ddff;
+  --doppel-signal: #ffb18f;
+  --doppel-line: #e9dde9;
+}
+
+:root {
+  color-scheme: light;
+  --canvas: var(--doppel-canvas);
+  --sheet: var(--doppel-sheet);
+  --paper: color-mix(in srgb, var(--doppel-lilac) 42%, var(--sheet));
+  --ink: var(--doppel-ink);
+  --muted: var(--doppel-muted);
+  --olive: var(--doppel-primary);
+  --olive-deep: var(--doppel-primary-hover);
+  --olive-pale: var(--paper);
+  --lime: var(--doppel-lilac);
+  --line: var(--doppel-line);
+  --track: var(--doppel-lilac);
+  --error: #96372d;
+  --error-bg: #f9ebe3;
+  --white: var(--sheet);
+  --scrim: #24173765;
+  --drawer-width: 54rem;
+  --text-drawer-title: clamp(2rem, 5vw, 3.65rem);
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-cjk: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei";
+  --font-display: var(--font-bricolage), var(--font-body);
+  --font-body: var(--font-dm-sans), system-ui, var(--font-cjk), var(--font-emoji), sans-serif;
+  --font-label: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --text-xs: .6875rem;
+  --text-micro: .58rem;
+  --text-sm: .8125rem;
+  --text-base: .9375rem;
+  --text-lg: 1.0625rem;
+  --text-title: clamp(2.85rem, 7vw, 6.2rem);
+  --text-results-title: clamp(2.9rem, 6.3vw, 5.25rem);
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --radius-sm: .375rem;
+  --radius-xs: .2rem;
+  --radius-round: 50%;
+  --radius-md: .85rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+  --shadow-card: 0 8px 22px #24173708;
+  --fast: 150ms;
+  --normal: 240ms;
+  --pulse: 1.3s;
+  --ease: cubic-bezier(.2,.7,.3,1);
+  --content: 74rem;
+}

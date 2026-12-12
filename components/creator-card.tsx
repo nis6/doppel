@@ -1,0 +1,142 @@
+/* eslint-disable @next/next/no-img-element */
+import { ArrowUpRight, Clapperboard, Play, ScanLine } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import type { ProofVideo, RankedAccount, ScoreBreakdown } from "../lib/shortlist-client";
+import { Mascot } from "./mascot";
+
+export const platforms = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const exact = new Intl.NumberFormat("en");
+const scoreNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const date = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const criteria = [
+  ["styleFit", "Style fit", "How closely the creator’s style matches the brief."],
+  ["retrievalRelevance", "Relevance", "Matched visuals, spoken words, or captions, plus how high the posts appeared in search."],
+  ["performance", "Performance", "Typical views relative to followers, compared with the other creators in these results."],
+  ["consistency", "Consistency", "How many posts matched the brief, up to five."],
+  ["recency", "Recency", "How recently the creator published their newest matching post."],
+] as const satisfies readonly (readonly [keyof ScoreBreakdown, string, string])[];
+
+export function ScoreBar({ label, value, weight, explanation }: {
+  label: string;
+  value: number | null;
+  weight: number;
+  explanation: string;
+}) {
+  return (
+    <div className="score-row" title={explanation}>
+      <span>{label}</span>
+      <span className="score-track" aria-hidden="true">
+        <span style={{ width: `${value ?? 0}%` }} />
+      </span>
+      <span className="score-value">{value === null ? "Not scored" : scoreNumber.format(value)}</span>
+      <span className="score-weight" aria-label={`${scoreNumber.format(weight)} percent weight`}>{scoreNumber.format(weight)}%</span>
+    </div>
+  );
+}
+
+function ProfileImage({ creator }: { creator: RankedAccount }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const url = creator.profilePictureUrl;
+  const initials = Array.from(creator.handle.replace(/^[^\p{L}\p{N}]+/u, "")).slice(0, 2).join("").toUpperCase();
+
+  return (
+    <span className="avatar" aria-hidden="true">
+      <span>{initials || creator.handle}</span>
+      {url && url !== failedUrl &&
+        <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" data-loaded={loadedUrl === url}
+          onLoad={() => setLoadedUrl(url)} onError={() => setFailedUrl(url)} />}
+    </span>
+  );
+}
+
+export function ProofVideoTile({ video, handle, index, compactTile }: { video: ProofVideo; handle: string; index: number; compactTile: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const published = new Date(video.publishedAt);
+  const publishedLabel = Number.isFinite(published.getTime()) ? date.format(published) : "Date unavailable";
+
+  return (
+    <a className="proof-tile" href={video.url} target="_blank" rel="noreferrer"
+      aria-label={`Watch video ${index + 1} by @${handle} on ${platforms[video.platform]} (opens in a new tab)`}>
+      <span className={`proof-image${compactTile && (!video.thumbnailMediaUrl || failed) ? " proof-unavailable" : ""}`}>
+        {video.thumbnailMediaUrl && !failed
+          ? <img src={video.thumbnailMediaUrl} loading="lazy" referrerPolicy="no-referrer" alt="" onError={() => setFailed(true)} />
+          : <span className="no-thumbnail"><Clapperboard size={22} aria-hidden="true" /> No preview</span>}
+        <span className="play" aria-hidden="true"><Play size={13} fill="currentColor" /></span>
+        <ArrowUpRight size={15} className="proof-arrow" aria-hidden="true" />
+      </span>
+      <span className="proof-meta">
+        <strong title={video.viewsCount !== null ? exact.format(video.viewsCount) : undefined}>{video.viewsCount !== null ? `${compact.format(video.viewsCount)} views` : "Views unavailable"}</strong>
+        <time dateTime={video.publishedAt}>{publishedLabel}</time>
+      </span>
+    </a>
+  );
+}
+
+function matchRationale(creator: RankedAccount) {
+  if (creator.matchType === "partial") return `The clips match part of your brief: ${new Intl.ListFormat("en").format(creator.matchedConcepts)}.`;
+  if (creator.styleReason) return creator.styleReason;
+  const signals = new Set(creator.proofVideos.flatMap((video) => video.matchedQueries));
+  const labels = [["visual", "visual cues"], ["transcript", "spoken words"], ["caption", "captions or hashtags"]]
+    .filter(([signal]) => signals.has(signal)).map(([, label]) => label);
+  const count = creator.matchingVideoCount;
+  const videos = `${count} matching ${count === 1 ? "video" : "videos"}`;
+  return labels.length
+    ? `We found ${videos}. The clips shown matched your brief through ${new Intl.ListFormat("en").format(labels)}.`
+    : `We found ${videos} for this brief. Watch the proof clips to see whether the creator feels like a fit.`;
+}
+
+export function CreatorCard({ creator, rank, detailAction, expanded = false }: {
+  creator: RankedAccount; rank: number; detailAction?: ReactNode; expanded?: boolean;
+}) {
+  const nameId = useId();
+  const clips = expanded ? creator.proofVideos : creator.proofVideos.slice(0, 3);
+  return (
+    <article className="creator-card" aria-labelledby={nameId}>
+      <header className="creator-head">
+        <span className="rank-badge" aria-label={`Rank ${rank}`}>{String(rank).padStart(2, "0")}</span>
+        <ProfileImage creator={creator} />
+        <div className="identity">
+          <h3 id={nameId}>{creator.displayName?.trim() || `@${creator.handle}`}</h3>
+          <div className="identity-meta"><span>@{creator.handle}</span><span className="platform">{platforms[creator.platform]}</span>
+            <span title={exact.format(creator.followersCount)}>{compact.format(creator.followersCount)} followers</span>
+            {creator.matchType === "partial" && <span className="platform">Partial twin</span>}</div>
+        </div>
+        <div className="match-score">
+          {rank === 1 && !expanded && creator.matchType === "full" && <Mascot pose="celebrate" className="match-mascot" />}
+          <span className="eyebrow">Fit score</span>
+          <strong>{scoreNumber.format(creator.score)} <small>/ 100</small></strong>
+          {!expanded && <span className="score-track overall-score-track" aria-hidden="true"><span style={{ width: `${creator.score}%` }} /></span>}
+        </div>
+      </header>
+      <div className="creator-body">
+        <div className="creator-reading">
+          <div className="rationale">
+            <h4><ScanLine size={16} aria-hidden="true" /> {creator.matchType === "partial" ? "What this clip matches" : "Why they’re your twin"}</h4>
+            <p>{matchRationale(creator)}</p>
+            {creator.styleReason && creator.matchType !== "partial" && <span className="rationale-source">Style assessment from Groq, based on creator evidence</span>}
+          </div>
+          <div className="score-breakdown">
+            <div className="score-row score-heading"><h4>Score breakdown</h4><span></span><span>Score</span><span>Weight</span></div>
+            {criteria.map(([key, label, explanation]) =>
+              <ScoreBar key={key} label={label} value={creator.scoreBreakdown[key]} weight={creator.appliedWeights[key]} explanation={explanation} />)}
+            {creator.scoreMode === "code-only" && <p className="score-note"><strong>Code-only score</strong> · Style wasn’t scored. The other signals make up the full score.</p>}
+            {(expanded || rank === 1) && <details className="score-help" open={expanded || undefined}>
+              <summary>What do these scores mean?</summary>
+              <p>Each score is out of 100. Weight shows how much it counts toward the final fit score.</p>
+              <dl>{criteria.map(([key, label, explanation]) => <div key={key}><dt>{label}</dt><dd>{explanation}</dd></div>)}</dl>
+            </details>}
+          </div>
+        </div>
+        <section className="proof" aria-label="Proof videos">
+          <div className="proof-heading"><h4>Proof clips</h4><span>{clips.length} shown</span></div>
+          {clips.length ? <div className="proof-grid">
+            {clips.map((video, index) => <ProofVideoTile key={video.id} video={video} handle={creator.handle} index={index} compactTile={!expanded} />)}
+          </div> : <p className="score-note">No proof clips are available for this creator.</p>}
+        </section>
+      </div>
+      {detailAction && <footer className="creator-action">{detailAction}</footer>}
+    </article>
+  );
+}

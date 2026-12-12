@@ -1,0 +1,113 @@
+import type { SearchPlan } from "../oriane/types.ts";
+
+const stopWords = new Set([
+  "a", "am", "an", "and", "are", "at", "be", "by", "for", "from", "i", "in", "into", "is", "it", "of", "on",
+  "my", "our", "that", "the", "their", "them", "this", "to", "we", "who", "with", "you", "your",
+  "brand", "campaign", "creator", "creators", "find", "launch", "launching", "product", "video", "videos", "want",
+  "fun", "playful", "quirky",
+]);
+
+const foodTerms = /\b(?:bake|baking|beverage|bread|cake|candy|chocolate|coffee|cookie|dessert|dill|drink|flavor|food|fruit|ice cream|kataifi|kombucha|matcha|noodle|pickle|pistachio|recipe|sauce|snack|soda|tea|yogurt)s?\b/i;
+const angles = ["recipe", "taste test", "review"];
+
+export function topicWords(text: string) {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.map((word) =>
+    word.length > 4 ? word.replace(/(?:ies|(?<!s)s)$/u, (ending) => ending === "ies" ? "y" : "") : word) ?? [];
+}
+
+export function cleanBriefLead(text: string) {
+  return text.trimStart().replace(/^(?:imy|i\s+my)\s+/i, "");
+}
+
+export function productCategory(subject: string) {
+  if (/\b(?:hand[\s-]+(?:soap|wash)|(?:organic|handmade)\s+soaps?)\b/i.test(subject)) {
+    return {
+      evidence: ["hand soap", "hand wash", "organic soap", "handmade soap"],
+      queries: ["hand soap", "hand wash", "organic soap", "handmade soap", "organic soap review"],
+    };
+  }
+}
+
+export function withKeywords(plan: Omit<SearchPlan, "spokenKeywords" | "hashtags">, spokenKeywords: string[]): SearchPlan {
+  return {
+    ...plan, spokenKeywords,
+    hashtags: [...new Set(spokenKeywords.map((phrase) => phrase.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")))]
+      .filter((tag) => tag.length > 2),
+  };
+}
+
+export function briefSubject(storyline: string) {
+  const intro = cleanBriefLead(storyline).split(/\s+(?:with|for|who|where)\b|[.!?]/iu, 1)[0];
+  const phrases = (intro.toLowerCase().match(/[\p{L}\p{N}-]+/gu) ?? [])
+    .map((word) => stopWords.has(word) ? "|" : word).join(" ").split("|").map((phrase) => phrase.trim()).filter(Boolean);
+  return (phrases.find((phrase) => foodTerms.test(phrase)) ?? phrases[0] ?? "").slice(0, 66);
+}
+
+export function fallbackPlan(storyline: string): SearchPlan {
+  storyline = cleanBriefLead(storyline);
+  const quoted = Array.from(storyline.matchAll(/["“]([^"”]{2,66})["”]/gu), ([, phrase]) => phrase);
+  const runs = storyline
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}-]+/u)
+    .reduce<string[][]>((phrases, token) => {
+      if (!token || stopWords.has(token)) {
+        if (phrases[phrases.length - 1].length) phrases.push([]);
+      } else {
+        phrases[phrases.length - 1].push(token);
+      }
+      return phrases;
+    }, [[]])
+    .flatMap((tokens) => {
+      if (tokens.length <= 3) return tokens.length ? [tokens.join(" ")] : [];
+      return tokens.slice(0, -1).map((_, i) => tokens.slice(i, i + 2).join(" "));
+    });
+  const phrases = [...new Set([...quoted, ...runs].map((phrase) => phrase.trim().slice(0, 66)))].slice(0, 5);
+  const subject = briefSubject(storyline);
+  const category = productCategory(subject);
+  const food = foodTerms.test(subject) || foodTerms.test(storyline);
+  const core = subject.replace(/-/g, " ");
+  const foodParts = core.split(" ");
+  const product = foodParts.length > 2 ? foodParts.slice(0, 2).join(" ") : core;
+  const location = storyline.match(/\bin ((?:[A-Z][\p{L}-]*\s*){1,3})/u)?.[1].trim().toLowerCase();
+  const ingredient = foodParts.findLast((word) => foodTerms.test(word));
+  const foodKeywords = [
+    product,
+    ...(location && ingredient ? [location + " " + ingredient]
+      : core !== product ? [core] : foodParts.length === 1 && !core.endsWith("s") ? [core + "s"] : []),
+    ...angles.map((angle) => product + " " + angle),
+  ].filter((phrase) => phrase.length <= 66);
+  const spokenKeywords = category ? [...new Set([subject, ...category.queries])].slice(0, 5)
+    : food && subject ? [...new Set([...quoted, ...foodKeywords])].slice(0, 5)
+    : phrases.length ? phrases : [storyline.slice(0, 66)];
+
+  return withKeywords({
+    category: food ? "Food and drink" : "Unspecified",
+    audience: "Unspecified",
+    tone: "Unspecified",
+    visualDescription: category ? `An independent creator showing, testing or reviewing ${core} on camera.`
+      : food && subject
+      ? `A food creator making, tasting or reviewing ${core} on camera. Close-ups of the food and the creator trying it.`
+      : storyline.slice(0, 300),
+    followerRange: { min: 1000, max: 10_000_000 },
+  }, spokenKeywords);
+}
+
+export function anchorPlan(plan: SearchPlan, baseline: SearchPlan, subject: string): SearchPlan {
+  const anchors = topicWords(subject);
+  if (!anchors.length) return plan;
+  const onTopic = (text: string) => {
+    const words = topicWords(text);
+    return anchors.some((word) => words.includes(word));
+  };
+  const reserved = baseline.category === "Food and drink" || productCategory(subject) ? 2 : 1;
+  const keywords = [...new Set([...baseline.spokenKeywords.slice(0, reserved),
+    ...plan.spokenKeywords.filter(onTopic), ...baseline.spokenKeywords])].slice(0, 5);
+  const tags = [...new Set([...baseline.hashtags, ...plan.hashtags.filter((tag) =>
+    anchors.some((word) => tag.toLowerCase().includes(word)))])].slice(0, 8);
+  return {
+    ...plan,
+    spokenKeywords: keywords,
+    hashtags: tags,
+    visualDescription: onTopic(plan.visualDescription) ? plan.visualDescription : baseline.visualDescription,
+  };
+}

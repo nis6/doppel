@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Doppel · mascot concepts</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 58px; background: #fbf6f3; color: #241737; font: 18px/1.35 system-ui, sans-serif; }
+  main { max-width: 1180px; margin: auto; }
+  h1 { margin: 2px 0 28px; font-size: 50px; letter-spacing: -.06em; }
+  .eyebrow { color: #5b32ac; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  section { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  article { padding: 18px; border: 1px solid #e9dde9; border-radius: 22px; background: #fffdfb; }
+  article.selected { border-color: #5b32ac; }
+  h2 { margin: 3px 0 15px; font-size: 25px; letter-spacing: -.04em; }
+  p { margin-bottom: 0; color: #615471; font-size: 15px; }
+  .body { width: 100%; border-radius: 14px; background: #fbf6f3; }
+  .mark { display: flex; gap: 15px; align-items: center; font-size: 13px; color: #615471; margin-top: 12px; }
+  .mark svg { width: 84px; height: 68px; border-radius: 12px; background: #fbf6f3; }
+  .chip { color: #241737; background: #ffb18f; padding: 3px 8px; border-radius: 99px; margin-left: 6px; }
+</style>
+<main>
+  <div class="eyebrow">Doppel × Microillustrations</div>
+  <h1>Meet the mascot options.</h1>
+  <section>
+    <article>
+      <div class="eyebrow">Option A</div><h2>Little Scout</h2>
+      <img class="body" alt="Full-body Little Scout" src="doppel-a-scout.svg">
+      <div class="mark"><svg viewBox="99 28 102 101"><image href="doppel-a-scout.svg" width="300" height="210"/></svg>Face detail</div>
+      <p>A bright visor and an antenna that says “I’m on it.”</p>
+    </article>
+    <article class="selected">
+      <div class="eyebrow">Option B <span class="chip">Selected</span></div><h2>The Viewfinder</h2>
+      <img class="body" alt="Full-body Viewfinder" src="doppel-b-viewfinder.svg">
+      <div class="mark"><svg viewBox="93 54 114 70"><image href="doppel-b-viewfinder.svg" width="300" height="210"/></svg>Face detail</div>
+      <p>Twin lenses, a knowing smile, and a play button.</p>
+    </article>
+    <article>
+      <div class="eyebrow">Option C</div><h2>Quick Cut</h2>
+      <img class="body" alt="Full-body Quick Cut" src="doppel-c-cut.svg">
+      <div class="mark"><svg viewBox="96 32 106 113"><image href="doppel-c-cut.svg" width="300" height="210"/></svg>Face detail</div>
+      <p>A clapperboard with a quiet, deadpan look.</p>
+    </article>
+  </section>
+</main>
+</html>
