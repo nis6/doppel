@@ -9,7 +9,7 @@ import { combineBrief } from "./brief-context.ts";
 import { anchorPlan, briefSubject, cleanBriefLead, withNicheQueries } from "./plan.ts";
 import { incorporateStyle, rankAccounts } from "./rank.ts";
 import type { RankedSearch } from "./types.ts";
-import { videosInRegions } from "./regions.ts";
+import { isLocal, videosInRegions } from "./regions.ts";
 
 export interface SearchInput {
   storyline: string;
@@ -37,7 +37,17 @@ function rankedResult(
   regions: string[] = [],
 ): RankedSearch {
   const asOf = search.metadata.timestamp;
-  const creators = rankAccounts(videosInRegions(search.data.results, regions), asOf, storyline, brief);
+  const ranked = rankAccounts(videosInRegions(search.data.results, regions), asOf, storyline, brief);
+  const countries = new Map<string, (string | null)[]>();
+  for (const video of search.data.results) {
+    const id = `${video.platform}:${video.profileHandle.toLowerCase()}`;
+    countries.set(id, [...(countries.get(id) ?? []), video.locationCountryCode]);
+  }
+  // Confirmed local creators first, original rank order kept within each group.
+  const creators = regions.length
+    ? [...ranked].sort((a, b) => Number(isLocal(regions, b.bio, countries.get(b.id) ?? []))
+      - Number(isLocal(regions, a.bio, countries.get(a.id) ?? [])))
+    : ranked;
   return {
     source,
     notice,
@@ -51,7 +61,6 @@ function rankedResult(
 
 function replayFixture(fixture: NonNullable<ReturnType<typeof findFixture>>, notice: RankedSearch["notice"], regions: string[]): RankedSearch {
   const result = rankedResult("fixture", notice, fixture.plan, fixture.search, undefined, undefined, regions);
-  if (regions.length) return result;
   return {
     ...result,
     creators: incorporateStyle(result.creators, fixture.groq.style.response.fits),
@@ -67,7 +76,7 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
 
     // Ranked exports have no clip location data; their proof is eligible only under Anywhere.
     const result = replay.kind === "raw" ? replayFixture(replay.fixture, null, regions)
-      : { ...replay.result, creators: regions.length ? [] : replay.result.creators };
+      : replay.result;
     return {
       ...result,
       source: "fixture",
