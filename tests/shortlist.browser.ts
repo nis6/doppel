@@ -181,9 +181,10 @@ test("replays saved searches for reworded pickle and Dubai briefs", async ({ pag
     if (label === "Quirky pickle brand") {
       const country = page.getByRole("combobox", { name: "Where should I look?" });
       await country.fill("US");
+      const filtered = page.waitForResponse("**/api/search");
       await country.press("Enter");
-      await expect(page.getByRole("status")).toContainText("The selected regions filtered out all the saved clips");
-      await page.getByRole("button", { name: "Search Anywhere" }).click();
+      expect((await (await filtered).json()).creators).toHaveLength(35);
+      await page.getByRole("button", { name: "Remove United States" }).click();
       await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
     }
     await expect(brief).toHaveValue(storyline);
@@ -279,22 +280,24 @@ test("live shortlist explains a full niche match without a product mention", asy
     const result = await response.json();
     const [account] = result.creators;
     await route.fulfill({ response, json: { ...result, source: "live", scoring: "code-only", creators: [{
-      ...account, scoreMode: "code-only", styleReason: null,
-      categoryMatch: { productMention: false, reason: "Category fit: get ready with me. No direct product mention found in these clips." },
-      scoreBreakdown: { ...account.scoreBreakdown, styleFit: null, productMention: 0 },
-      appliedWeights: { styleFit: 0, performance: 50, retrievalRelevance: 25, productMention: 13, consistency: 7, recency: 5 },
+      ...account, matchType: "niche", scoreMode: "hybrid", styleReason: null,
+      audienceScore: { reason: "This creator makes routines your audience already watches.",
+        subSearches: ["niche_spoken"],
+        breakdown: { audienceFit: 80, reach: 75, performance: 65, relevance: 45, recency: 90 },
+        weights: { audienceFit: 35, reach: 20, performance: 20, relevance: 15, recency: 10 } },
     }] } });
   });
   await page.goto("/scout");
   await page.getByRole("button", { name: "Use example brief" }).click();
   await page.getByRole("button", { name: "Find my content twins" }).click();
   const card = page.locator(".creator-card").first();
-  await expect(card).toContainText("No direct product mention found in these clips.");
-  await expect(card.getByText("Category fit", { exact: true })).toBeVisible();
+  await expect(card).toContainText("This creator makes routines your audience already watches.");
+  await expect(card.getByText("Fits your niche", { exact: true })).toBeVisible();
+  await expect(card.getByText("Audience fit", { exact: true })).toBeVisible();
   await expect(card.getByText("Partial twin", { exact: true })).toHaveCount(0);
   await card.getByText("What do these scores mean?").click();
-  await expect(card.getByText("Reach (50% weight)")).toBeVisible();
-  await expect(card.getByText("Product mention (13% weight)")).toBeVisible();
+  await expect(card.getByText("Reach (20% weight)")).toBeVisible();
+  await expect(card.getByText("Audience fit (35% weight)")).toBeVisible();
 });
 
 test("product visuals and quick replies reach the saved shortlist", async ({ page }) => {
@@ -399,7 +402,9 @@ test("country controls scope shortlist proof to one or multiple saved locations"
     const ranked = await (await response).json() as import("../lib/shortlist-client").RankedSearch;
     const proof = ranked.creators.flatMap((creator) => creator.proofVideos);
     expect(proof.length).toBeGreaterThan(0);
-    expect(new Set(proof.map((video) => fixture.search.data.results.find((clip) => clip.id === video.id)?.locationCountryCode))).toEqual(new Set(codes));
+    const found = new Set(proof.map((video) => fixture.search.data.results.find((clip) => clip.id === video.id)?.locationCountryCode));
+    expect(codes.every((code) => found.has(code))).toBe(true);
+    expect([...found].every((code) => code === null || codes.some((selected) => selected === code))).toBe(true);
     await expect(page.getByRole("button", { name: `Remove ${country(code)}` })).toBeVisible();
     await expect(picker).toBeFocused();
   }
@@ -410,8 +415,8 @@ test("country controls scope shortlist proof to one or multiple saved locations"
   await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
   await picker.fill("Japan");
   await picker.press("Enter");
-  await expect(page.getByRole("heading", { name: "No twins in those locations yet" })).toBeVisible();
-  await page.getByRole("button", { name: "Search Anywhere" }).click();
+  await expect(page.getByRole("heading", { name: "8 creators found" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove Japan" }).click();
   await expect(page.getByRole("heading", { name: "35 creators found" })).toBeVisible();
 });
 

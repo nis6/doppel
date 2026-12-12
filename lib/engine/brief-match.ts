@@ -16,7 +16,9 @@ function clean(text: string) {
 export function analyzeBrief(storyline: string) {
   const intro = clean(cleanBriefLead(storyline).split(/\s+(?:for|who|where)\b|[.!?]/iu, 1)[0]
     .replace(/^(?:(?:i am|i'm|we are|we're)\s+)?(?:launch(?:ing)?|introduc(?:e|ing)|sell(?:ing)?)\s+/i, ""));
-  const pair = intro.match(mashup) ?? intro.match(crossover);
+  const crossoverMatch = intro.match(crossover);
+  const pair = intro.match(mashup) ?? crossoverMatch;
+  const isProductPair = Boolean(pair && !crossoverMatch && !/\s(?:that\s+(?:smells?|tastes?|looks?)\s+like|(?:scented|flavou?red)\s+with)\s/i.test(pair[0]));
   const feature = intro.match(descriptors);
   const primary = clean(briefSubject(storyline)).replace(/\s+(?:reviews?|recipes?|taste tests?|creators?)$/i, "");
   const product = feature ? clean(feature[2].replace(/\s+(?:subscription|service|brand)$/iu, "")) : primary;
@@ -31,14 +33,18 @@ export function analyzeBrief(storyline: string) {
   if (pair) {
     const baseline = fallbackPlan(storyline);
     const keywords = suggestions.flatMap((concept) => [concept, `${concept} review`]).filter((term) => term.length <= 66);
-    return { concepts, isMashup, suggestions, primaryOnly: false, related: [], directTerms: [], niche: creatorNiche(concepts[0] ?? ""), plan: {
+    return { concepts, isMashup, suggestions, primaryOnly: false, related: [], directTerms: [], niche: creatorNiche(concepts[0] ?? ""),
+      productHead: crossoverMatch?.[2] ?? concepts[0],
+      additionalProductHeads: isProductPair ? concepts.slice(1) : [],
+      productModifiers: isProductPair ? [] : [clean(crossoverMatch ? pair[1] : pair[2])], plan: {
       ...baseline, spokenKeywords: keywords,
       hashtags: suggestions.map((term) => term.replace(/[^\p{L}\p{N}]/gu, "")),
       visualDescription: `Independent creators making or reviewing ${suggestions.join(" or ")}.`.slice(0, 300),
     } };
   }
   const plan = fallbackPlan(feature && product ? product : storyline);
-  return { concepts, isMashup, suggestions, primaryOnly: Boolean(feature), plan, niche: creatorNiche(product),
+  return { concepts, isMashup, suggestions, primaryOnly: Boolean(feature), plan, niche: creatorNiche(product), productHead: product,
+    additionalProductHeads: [], productModifiers: feature ? [feature[1]] : [],
     directTerms: category ? ["hand soap", "hand wash"] : [],
     related: category?.evidence ?? [] };
 }

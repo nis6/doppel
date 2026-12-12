@@ -14,7 +14,7 @@ export function campaignCreators(accounts: RankedAccount[]): CampaignPack["creat
   const seen = new Set<string>();
   return accounts.filter((account) => {
     const handle = account.handle.toLowerCase();
-    if (account.matchType !== "full" || !account.proofVideos.length || seen.has(handle)) return false;
+    if (account.matchType === "partial" || !account.proofVideos.length || seen.has(handle)) return false;
     seen.add(handle);
     return true;
   }).slice(0, 3).map((account, i) => ({

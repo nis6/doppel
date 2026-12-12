@@ -1,4 +1,4 @@
-import type { SearchPlan } from "../oriane/types.ts";
+import type { NichePlan, SearchPlan } from "../oriane/types.ts";
 
 const stopWords = new Set([
   "a", "am", "an", "and", "are", "at", "be", "by", "for", "from", "i", "in", "into", "is", "it", "of", "on",
@@ -16,7 +16,7 @@ const lifestyle = {
 };
 
 export function creatorNiche(subject: string) {
-  if (/\b(?:soap|hand[\s-]+wash|skin[\s-]*care|candle|body wash|shampoo|lip gloss|makeup|beauty|fragrance)s?\b/i.test(subject)) return {
+  if (/\b(?:soap|(?:hand|body|face)[\s-]+wash|(?:skin|hair)[\s-]*care|candle|shampoo|lip gloss|makeup|beauty|fragrance)s?\b/i.test(subject)) return {
     label: "Lifestyle and self-care",
     queries: ["self care routine", "get ready with me", "everything shower"],
     evidence: [...lifestyle.evidence, "self care", "self care routine", "clean beauty", "home routine",
@@ -52,6 +52,70 @@ export function withNicheQueries(plan: SearchPlan, subject: string) {
     ...(niche.evidence.includes("grwm") ? ["grwm"] : []), ...broad.hashtags, ...plan.hashtags])].slice(0, 8) };
 }
 
+const scentModifier = /^(.+?)[-\s](?:scented|flavou?red)\s+/i;
+const dubaiChocolate = /\bdubai(?:[\s-]+style[\s-]+|[\s-]*)chocolate\b/i;
+const dubaiChocolateAlias = "Dubai chocolate";
+const pistachioKataifiBar = "pistachio kataifi chocolate bar";
+
+function isDubaiChocolateProduct(phrase: string) {
+  const name = phrase.match(dubaiChocolate);
+  return name?.index === 0 && ["", "bar", "bars"].includes(topicWords(phrase.slice(name[0].length)).join(" "));
+}
+
+function namesDubaiChocolate(heads: string[], brief: string) {
+  const sentences = brief.split(/[.!?\n]+/u).map((sentence) => sentence.trim());
+  const explicitNames = sentences.map((sentence) =>
+    sentence.match(/^it(?:['’]s| is)\s+(?:(?:a|an|the)\s+)?(.+)$/i)?.[1] ?? "");
+  if ([...heads, ...explicitNames].some(isDubaiChocolateProduct)) return true;
+
+  return heads.some((head) => topicWords(head).join(" ") === pistachioKataifiBar)
+    && sentences.some((sentence) => /\blaunch(?:es|ing)? in Dubai\b/i.test(sentence)
+      || ` ${topicWords(sentence).join(" ")} `.includes(` ${pistachioKataifiBar} in dubai `));
+}
+
+export function codeNichePlan(baseline: SearchPlan, subject: string, brief: string, additionalHeads: string[] = []): NichePlan {
+  const head = subject.replace(scentModifier, "");
+  const fitness = /\b(?:protein|gym|workout|fitness)\b/i.test(brief);
+  const niche = creatorNiche(fitness ? "fitness" : head);
+  const selfCare = niche.label === "Lifestyle and self-care";
+  const nicheTerms = selfCare
+    ? ["self care", "home reset", "skincare routine", "get ready with me", "bathroom refresh", "everything shower"]
+    : [...new Set([...niche.queries, ...niche.evidence])].slice(0, 6);
+  const nicheHashtags = [...new Set([...nicheTerms, ...(selfCare ? ["grwm", "clean girl aesthetic"] : niche.evidence)]
+    .map((term) => term.replace(/[^a-z0-9]/gi, "").toLowerCase()))].slice(0, 8);
+  const normalizedHead = ` ${topicWords(head).join(" ")} `;
+  const heads = [head, ...additionalHeads];
+  const establishedNames = namesDubaiChocolate(heads, brief) ? [dubaiChocolateAlias] : [];
+  const productKeywords = productCategory(head)?.queries ?? baseline.spokenKeywords.filter((term) =>
+    ` ${topicWords(term).join(" ")} `.includes(normalizedHead));
+  const variants = heads.map(joinProductWords).filter((term, index) => term !== heads[index]);
+  const productTerms = [...new Set([...heads, ...establishedNames, ...variants, ...productKeywords.filter((term) => !/\b(?:recipe|taste test|review)$/i.test(term)),
+    `${head} review`].map((term) => term.slice(0, 66)))].slice(0, 4);
+  return {
+    productTerms, nicheTerms, nicheHashtags,
+    visualDescription: selfCare ? "An aesthetic morning routine in a bright bathroom, filmed by a lifestyle creator."
+      : niche.label === "Fitness" ? "A fitness creator films a gym routine and what they eat around their workout."
+      : `A creator films a typical ${niche.label.toLowerCase()} video: ${niche.queries.join(", ")}.`,
+  };
+}
+
+export function mergeNichePlans(baseline: NichePlan, refined: NichePlan | null, subject: string, modifiers: string[]): NichePlan {
+  if (!refined) return baseline;
+  const modifierOnly = new Set([...modifiers, subject.match(scentModifier)?.[1] ?? ""]
+    .filter(Boolean).map((term) => topicWords(term).join(" ")));
+  const productTerms = new Map<string, string>();
+  const allowsDubaiChocolate = baseline.productTerms.includes(dubaiChocolateAlias);
+  for (const term of [...baseline.productTerms, ...refined.productTerms]) {
+    const key = term.toLowerCase();
+    const literal = topicWords(term).join(" ").replace(/\s+(?:recipes?|reviews?|taste tests?)$/i, "");
+    const isBaselineTerm = baseline.productTerms.includes(term);
+    if (!modifierOnly.has(literal) && !productTerms.has(key) && (isBaselineTerm || allowsDubaiChocolate || !dubaiChocolate.test(term))) {
+      productTerms.set(key, term);
+    }
+  }
+  return { ...refined, productTerms: [...productTerms.values()] };
+}
+
 export function topicWords(text: string) {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.map((word) =>
     word.length > 4 ? word.replace(/(?:ies|(?<!s)s)$/u, (ending) => ending === "ies" ? "y" : "") : word) ?? [];
@@ -59,6 +123,21 @@ export function topicWords(text: string) {
 
 export function cleanBriefLead(text: string) {
   return text.trimStart().replace(/^(?:imy|i\s+my)\s+/i, "");
+}
+
+const joinedProducts = {
+  handsoap: "hand soap", bodywash: "body wash", facewash: "face wash",
+  lipgloss: "lip gloss", haircare: "hair care", skincare: "skin care",
+} as const;
+
+export function normalizeProductWords(text: string) {
+  return text.replace(/\b(?:handsoap|bodywash|facewash|lipgloss|haircare|skincare)\b/gi,
+    (word) => joinedProducts[word.toLowerCase() as keyof typeof joinedProducts]);
+}
+
+function joinProductWords(term: string) {
+  return Object.entries(joinedProducts).reduce((phrase, [joined, split]) =>
+    phrase.replace(new RegExp(`\\b${split}\\b`, "gi"), joined), term);
 }
 
 export function productCategory(subject: string) {

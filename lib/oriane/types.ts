@@ -85,7 +85,15 @@ export interface OrianeSearchResponse {
   };
 }
 
+export interface NichePlan {
+  productTerms: string[];
+  nicheTerms: string[];
+  nicheHashtags: string[];
+  visualDescription: string;
+}
+
 export interface SearchPlan {
+  niche?: NichePlan;
   category: string;
   audience: string;
   tone: string;

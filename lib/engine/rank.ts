@@ -1,9 +1,11 @@
 import type { OrianeContent } from "../oriane/types.ts";
-import { scoringConfig } from "./config.ts";
+import { audienceScoring, scoringConfig } from "./config.ts";
+import { nicheSearchNames } from "../oriane/query.ts";
 import { briefEvidence, isOfficialAccount } from "./creator-evidence.ts";
 import { matchBrief, type analyzeBrief } from "./brief-match.ts";
+import { isLocal } from "./regions.ts";
 import type {
-  ProofVideo, RankedAccount, ScoreBreakdown, ScoreComponent, ScoreWeights, StyleEvidence, StyleFit,
+  AudienceFit, AudienceMetrics, AudienceScoreComponent, ProofVideo, RankedAccount, ScoreBreakdown, ScoreComponent, ScoreWeights, StyleEvidence, StyleFit,
 } from "./types.ts";
 
 const components = Object.keys(scoringConfig.weights) as ScoreComponent[];
@@ -165,7 +167,11 @@ export function rankAccounts(results: OrianeContent[], asOf: number, storyline?:
 }
 
 export function shortlistStyleEvidence(accounts: RankedAccount[]): StyleEvidence[] {
-  return accounts.slice(0, scoringConfig.styleBatchSize).map((account) => {
+  return creatorAudienceEvidence(accounts, scoringConfig.styleBatchSize);
+}
+
+export function creatorAudienceEvidence(accounts: RankedAccount[], limit: number): StyleEvidence[] {
+  return accounts.slice(0, limit).map((account) => {
     const videos = account.proofVideos.slice(0, 3);
     return {
       id: account.id,
@@ -177,6 +183,67 @@ export function shortlistStyleEvidence(accounts: RankedAccount[]): StyleEvidence
       hashtags: [...new Set(videos.flatMap((video) => video.hashtags))].slice(0, 12),
     };
   });
+}
+
+function applyAudienceWeights(metrics: AudienceMetrics) {
+  const keys = Object.keys(audienceScoring.weights) as AudienceScoreComponent[];
+  const total = keys.reduce((sum, key) => sum + (metrics[key] === null ? 0 : audienceScoring.weights[key]), 0);
+  const weights = Object.fromEntries(keys.map((key) => [key, metrics[key] === null ? 0 : 100 * audienceScoring.weights[key] / total])) as Record<AudienceScoreComponent, number>;
+  const score = round(keys.reduce((sum, key) => sum + (metrics[key] ?? 0) * weights[key] / 100, 0));
+  return { score, weights };
+}
+
+function compareAudience(a: RankedAccount, b: RankedAccount) {
+  return Number(b.scoreMode === "hybrid") - Number(a.scoreMode === "hybrid")
+    || b.score - a.score || a.id.localeCompare(b.id, "en");
+}
+
+export function rankAudienceAccounts(results: OrianeContent[], asOf: number) {
+  const eligible = results.filter((clip) => clip.matchedQueries.some((name) => nicheSearchNames.some((key) => key === name)));
+  const accounts = rankAccounts(eligible, asOf);
+  const reach = accounts.map((account) => Math.log1p(Math.max(0, account.followersCount)));
+  return accounts.map((account, index): RankedAccount => {
+    const subSearches = [...new Set(account.proofVideos.flatMap((clip) => clip.matchedQueries))]
+      .filter((name) => nicheSearchNames.some((key) => key === name));
+    const isProduct = subSearches.includes("product");
+    const breakdown = {
+      audienceFit: null,
+      reach: round(percentile(reach[index], reach)),
+      performance: account.scoreBreakdown.performance,
+      relevance: isProduct ? 100 : subSearches.length >= 2 ? 70 : 45,
+      recency: account.scoreBreakdown.recency,
+    };
+    const { score, weights } = applyAudienceWeights(breakdown);
+    return {
+      ...account, score, matchType: isProduct ? "product" : "niche",
+      proofVideos: account.proofVideos.toSorted((a, b) => Number(b.matchedQueries.includes("product")) - Number(a.matchedQueries.includes("product"))),
+      audienceScore: { breakdown, weights, subSearches,
+        reason: isProduct ? "A proof clip matches your product terms."
+          : "These clips match the kind of content in your niche." },
+    };
+  }).sort(compareAudience);
+}
+
+export function incorporateAudienceFits(accounts: RankedAccount[], fits: AudienceFit[], regions: string[] = [], clips: OrianeContent[] = []) {
+  const byId = new Map(fits.map((fit) => [fit.handle, fit]));
+  const ranked = accounts.map((account): RankedAccount => {
+    const fit = byId.get(account.id);
+    if (!account.audienceScore || !fit) return account;
+    const breakdown = { ...account.audienceScore.breakdown, audienceFit: round(fit.nicheFit_0_to_10 * 10) };
+    const { score, weights } = applyAudienceWeights(breakdown);
+    return { ...account, score, scoreMode: "hybrid",
+      audienceScore: { ...account.audienceScore, breakdown, weights, reason: fit.reason } };
+  }).sort(compareAudience);
+  if (!regions.length) return ranked;
+  const countries = new Map<string, (string | null)[]>();
+  for (const clip of clips) {
+    const id = identity(clip);
+    const codes = countries.get(id) ?? [];
+    codes.push(clip.locationCountryCode);
+    countries.set(id, codes);
+  }
+  return ranked.sort((a, b) => Number(isLocal(regions, b.bio, countries.get(b.id) ?? []))
+    - Number(isLocal(regions, a.bio, countries.get(a.id) ?? [])));
 }
 
 export function incorporateStyle(accounts: RankedAccount[], fits: StyleFit[]) {

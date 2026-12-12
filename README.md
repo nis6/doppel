@@ -6,7 +6,7 @@ Doppel is a creator scout for brands that want a shortlist they can actually use
 
 Live search uses Oriane to find videos across TikTok, Instagram, and YouTube. Doppel searches for the product and adjacent creator niches, so a creator can be a full match without mentioning the product. Open **View clips** for creator details and the real videos behind a match, or **Draft DM** to edit and copy a message citing one of those clips. Doppel never sends the message. When there’s a full match with proof, you can build a campaign pack with creative angles and cited clips. The region picker filters by clip country, not where the creator lives; clips without a country tag only appear under **Anywhere**.
 
-Social metrics, dates, and clip metadata come from Oriane (live or saved). Missing metrics aren’t invented. Live scores combine **Reach** (50%, log-scaled views and followers), **Category fit** (25%), **Product mention** (13%), **Consistency** (7%), and **Recency** (5%). Suspected official brand accounts are down-ranked. Saved replays retain their original scoring breakdowns.
+Social metrics, dates, and clip metadata come from Oriane (live or saved). Missing metrics aren’t invented. Live scores combine **Audience fit** (35%), **Reach** (20%, follower percentile), **Performance** (20%, median views per follower percentile), **Relevance** (15%), and **Recency** (10%). When audience fit isn’t available, the other weights are renormalized. Saved replays retain their original scoring breakdowns.
 
 ## Run locally
 
@@ -24,14 +24,14 @@ Open [localhost:3000](http://localhost:3000), then click **Start my brief**. For
 | --- | --- |
 | `USE_FIXTURES` | Defaults to `true` in `.env.example`: replay saved searches without calling Oriane. Set it to `false` for live search. |
 | `ORIANE_API_KEY` | Required for live Oriane retrieval. Not needed for saved searches. |
-| `GROQ_API_KEY` | Optional. In live mode it enables features such as model-assisted search planning and outreach, but does not rank creators. Without it, Doppel uses code-based planning and template fallbacks. |
+| `GROQ_API_KEY` | Optional. In live mode it enables model-assisted search planning, audience fit assessment, and outreach. Without it, Doppel uses code-based planning, scoring, and template fallbacks. |
 | `LLM_MODEL` | Text model override: `openai/gpt-oss-120b` is the default; set `openai/gpt-oss-20b` to use the smaller model. |
 
 Keep keys in your local, gitignored `.env.local`. Leave `ENABLE_FIXTURE_GROQ` unset for a keyless demo; setting it to `true` with a Groq key enables live visual-cue and follow-up generation in fixture mode.
 
 ## Six saved searches
 
-Fixture mode matches product terms in the brief and its added context, not exact sentences. These counts are creator accounts **before** a region filter. Unmatched briefs show clickable saved examples rather than unrelated creators. Only the Dubai snapshot has stored clip locations; the other replays are available under **Anywhere**.
+Fixture mode matches product terms in the brief and its added context, not exact sentences. These counts are creator accounts **before** a region filter. Unmatched briefs show clickable saved examples rather than unrelated creators. Only the Dubai snapshot has stored clip locations; other replays keep their untagged clips.
 
 | Saved brief | Matching terms | Accounts |
 | --- | --- | ---: |
