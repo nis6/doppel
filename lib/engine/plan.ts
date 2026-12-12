@@ -16,7 +16,7 @@ const lifestyle = {
 };
 
 export function creatorNiche(subject: string) {
-  if (/\b(?:soap|hand[\s-]+wash|skin[\s-]*care|candle|body wash|shampoo|lip gloss|makeup|beauty|fragrance)s?\b/i.test(subject)) return {
+  if (/\b(?:soap|(?:hand|body|face)[\s-]+wash|(?:skin|hair)[\s-]*care|candle|shampoo|lip gloss|makeup|beauty|fragrance)s?\b/i.test(subject)) return {
     label: "Lifestyle and self-care",
     queries: ["self care routine", "get ready with me", "everything shower"],
     evidence: [...lifestyle.evidence, "self care", "self care routine", "clean beauty", "home routine",
@@ -98,6 +98,16 @@ export function topicWords(text: string) {
 
 export function cleanBriefLead(text: string) {
   return text.trimStart().replace(/^(?:imy|i\s+my)\s+/i, "");
+}
+
+const joinedProducts: Record<string, string> = {
+  handsoap: "hand soap", bodywash: "body wash", facewash: "face wash",
+  lipgloss: "lip gloss", haircare: "hair care", skincare: "skin care",
+};
+
+export function normalizeProductWords(text: string) {
+  return text.replace(/\b(?:handsoap|bodywash|facewash|lipgloss|haircare|skincare)\b/gi,
+    (word) => joinedProducts[word.toLowerCase()]);
 }
 
 export function productCategory(subject: string) {

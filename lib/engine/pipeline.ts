@@ -7,7 +7,7 @@ import type { OrianeSearchResponse, SearchPlan } from "../oriane/types.ts";
 import { createCache, inputHash } from "./cache.ts";
 import { analyzeBrief } from "./brief-match.ts";
 import { combineBrief } from "./brief-context.ts";
-import { codeNichePlan, mergeNichePlans } from "./plan.ts";
+import { codeNichePlan, mergeNichePlans, normalizeProductWords } from "./plan.ts";
 import { audienceScoring } from "./config.ts";
 import { creatorAudienceEvidence, incorporateAudienceFits, incorporateStyle, rankAccounts, rankAudienceAccounts } from "./rank.ts";
 import type { AudienceFit, RankedSearch } from "./types.ts";
@@ -81,7 +81,8 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
 
   const fixture = findFixture(storyline, productImageUrl);
   const productAnswer = answers?.find((answer) => /^product:\s*\S/i.test(answer))?.replace(/^product:\s*/i, "");
-  const subjectBrief = productAnswer || storyline;
+  const subjectBrief = normalizeProductWords(productAnswer || storyline);
+  const planningBrief = normalizeProductWords(richBrief);
   const brief = analyzeBrief(subjectBrief);
   if (!brief.concepts.length) {
     return { source: "live", notice: null, plan: null, creators: [], suggestedAngles: brief.suggestions,
@@ -100,8 +101,8 @@ export async function runSearch({ storyline, productImageUrl, visualNotes, answe
   let result: RankedSearch;
   try {
     const { plan, search } = await cachedRetrieval(key, async () => {
-      const baseline = codeNichePlan(brief.plan, brief.productHead, richBrief, brief.additionalProductHeads);
-      const niche = mergeNichePlans(baseline, await planNiches(richBrief, baseline), brief.productHead, brief.productModifiers);
+      const baseline = codeNichePlan(brief.plan, brief.productHead, planningBrief, brief.additionalProductHeads);
+      const niche = mergeNichePlans(baseline, await planNiches(planningBrief, baseline), brief.productHead, brief.productModifiers);
       const plan = { ...brief.plan, niche, visualDescription: niche.visualDescription };
       return { plan, search: await retrieve(plan) };
     });

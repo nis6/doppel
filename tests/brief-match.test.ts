@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fixture from "../fixtures/dubai-chocolate.json" with { type: "json" };
 import { analyzeBrief } from "../lib/engine/brief-match.ts";
-import { codeNichePlan, mergeNichePlans, withNicheQueries } from "../lib/engine/plan.ts";
+import { codeNichePlan, mergeNichePlans, normalizeProductWords, withNicheQueries } from "../lib/engine/plan.ts";
 import { incorporateAudienceFits, rankAccounts, rankAudienceAccounts } from "../lib/engine/rank.ts";
 import type { SearchFixture } from "../lib/oriane/types.ts";
 import { buildNicheSearch, buildSearch } from "../lib/oriane/query.ts";
@@ -157,4 +157,14 @@ test("combines refined and fallback product terms without admitting standalone m
   const refined = { ...fallback, productTerms: ["dog perfume", "pizza", "pizza reviews", "pet fragrance"] };
   assert.deepEqual(mergeNichePlans(fallback, refined, scent.productHead, scent.productModifiers).productTerms,
     ["dog perfume", "dog perfume review", "pet fragrance"]);
+});
+
+test("normalizes common joined products and retrieves self-care niches for hand soap", () => {
+  assert.equal(normalizeProductWords("handsoap bodywash facewash lipgloss haircare skincare"),
+    "hand soap body wash face wash lip gloss hair care skin care");
+  const storyline = normalizeProductWords("launching my handsoap brand");
+  const brief = analyzeBrief(storyline);
+  const plan = codeNichePlan(brief.plan, brief.productHead, storyline);
+  assert.equal(plan.productTerms[0], "hand soap");
+  assert.ok(plan.nicheTerms.includes("self care") && plan.nicheTerms.includes("home reset"));
 });
